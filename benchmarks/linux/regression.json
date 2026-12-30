@@ -1,0 +1,7 @@
+{
+  "scope": "local regression",
+  "mode": "fast",
+  "cases": 30,
+  "model_bytes": 1722342,
+  "failures": []
+}

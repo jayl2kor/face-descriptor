@@ -1,0 +1,28 @@
+{
+  "machine": "Linux-5.15.0-139-generic-x86_64-with-glibc2.31",
+  "processor": "Intel(R) Core(TM) i9-14900KF",
+  "thread_affinity": [
+    2
+  ],
+  "governor": "powersave",
+  "protocol": "native-v1",
+  "binary_sha256": "81e45b8e78f1c0b7b1b690118bc3f5ee6a3341a0589700989e2905345bb4b2e4",
+  "shared_library_sha256": "25739b4bab284ad666483ccbf14c5719d6064758eef4f711372a12558393c8e2",
+  "model_sha256": "65345452f941a58ca4ded430f9e63a650e38826b6747de3c2d6063a0f069cc33",
+  "threads": 1,
+  "batch": 1,
+  "input": "one repeated astronaut board, paced timestamps, unlimited supply",
+  "sdk_source": {
+    "fdsdk.cpp": "1070f6d05042c8c06420207c041589286f4ff183767562e8a035423fe1bdc254",
+    "input.cpp": "e041ee37f0a8b7e4bfd440edcadc5e83ba2929cef36c159e70a41507826ebdd3",
+    "kernels.h": "22dfbcc9bce7aab8f0759f1dad3beec43cbb6e1e6d5827ad758397f64b0195bb",
+    "mesh.cpp": "8a33302c61ee6e30771e45bf858185e861d643a3fcfa93133d8927292b0224f7",
+    "model_io.h": "9abdab0c81b18de9331a765b1da88abd7d499b2681943ab221b2e6cae4980eec",
+    "motion.cpp": "8adff847820f9feff5bd6c4cd4f28a62d7caf779890b8dea4d047eff31c99ab6",
+    "motion.h": "3338eb5a69124d27d5ed9d03313529344c1421f2624fc444008aff0e1d889159",
+    "pipeline.h": "2335801ab5102bc2fe865db2bf92623baa120bcedd64e5cf747af795a1b70e0e",
+    "tracking.cpp": "c03f0727a4b1d52923059d98e96a9f351d928115cd30dc3ecc6c8051416b4eed",
+    "yunet.cpp": "015230a9faecfa433013c9fd5a4e6673b1a4e0263f7a69b397b391eeed4fbbdc",
+    "yunet.h": "4a945239004baecf4a663521f8a624bd4953957349c2301753a65e7bd4cabed2"
+  }
+}

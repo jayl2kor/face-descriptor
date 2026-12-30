@@ -1,0 +1,59 @@
+{
+  "platform": "Linux-5.15.0-139-generic-x86_64-with-glibc2.31",
+  "cpus": {
+    "P1": [
+      14
+    ],
+    "P2": [
+      14,
+      12
+    ],
+    "E1": [
+      20
+    ],
+    "E2": [
+      20,
+      21
+    ]
+  },
+  "cpu_info": {
+    "14": {
+      "core_id": "28",
+      "thread_siblings_list": "14-15",
+      "scaling_governor": "powersave",
+      "cpuinfo_max_freq": "5700000",
+      "base_frequency": "3200000"
+    },
+    "12": {
+      "core_id": "24",
+      "thread_siblings_list": "12-13",
+      "scaling_governor": "powersave",
+      "cpuinfo_max_freq": "5700000",
+      "base_frequency": "3200000"
+    },
+    "20": {
+      "core_id": "36",
+      "thread_siblings_list": "20",
+      "scaling_governor": "powersave",
+      "cpuinfo_max_freq": "4400000",
+      "base_frequency": "2400000"
+    },
+    "21": {
+      "core_id": "37",
+      "thread_siblings_list": "21",
+      "scaling_governor": "powersave",
+      "cpuinfo_max_freq": "4400000",
+      "base_frequency": "2400000"
+    }
+  },
+  "model_sha256": "65345452f941a58ca4ded430f9e63a650e38826b6747de3c2d6063a0f069cc33",
+  "lib_sha256": "321cf2e0cae631333672a72ee4180acbebb880d5fa50800319927fb5770a6132",
+  "exe_sha256": "81e45b8e78f1c0b7b1b690118bc3f5ee6a3341a0589700989e2905345bb4b2e4",
+  "input_hashes": {
+    "2160.nv12": "51f5102602de062f596f47a66c26de08d914afbf965d2df604d57420698740b1",
+    "1080.nv12": "7991fc62d4baa2f433e24722d6ca8bca3813265ad5e54d1dd5e0b22e75b1f4f4",
+    "2160.bgr": "70cd0d92d14ee227f0dc09b3d8db70efe0f6bd58d8046af13889342e79772ca9"
+  },
+  "threads": 1,
+  "source": "repeated still frame, board(10), no pacing, 1000 calls per run by default"
+}

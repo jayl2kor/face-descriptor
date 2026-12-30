@@ -1,0 +1,7 @@
+numpy==1.26.4
+opencv-python-headless==4.11.0.86
+onnx==1.17.0
+ai-edge-litert==1.4.0
+backports.strenum==1.2.8
+pytest==8.4.2
+onnxruntime==1.21.1

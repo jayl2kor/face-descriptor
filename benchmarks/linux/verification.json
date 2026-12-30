@@ -1,0 +1,61 @@
+{
+  "date": "2026-12-29",
+  "abi": 2,
+  "builds": [
+    {
+      "name": "build",
+      "library_sha256": "321cf2e0cae631333672a72ee4180acbebb880d5fa50800319927fb5770a6132",
+      "ctest": "1/1",
+      "pytest": "27/27"
+    },
+    {
+      "name": "build-portable",
+      "library_sha256": "de351ed9f63b6f9557c7215ba967888dee023ddeffb01b68832b9df172701221",
+      "ctest": "1/1",
+      "pytest": "27/27"
+    },
+    {
+      "name": "build-asan",
+      "library_sha256": "28c91afd016ec0acad0d006aabc744e561a8a51462dd71f91b95807c2426bff8",
+      "ctest": "1/1",
+      "pytest": null
+    }
+  ],
+  "static_ctest": "1/1",
+  "sanitizers": [
+    "address",
+    "undefined"
+  ],
+  "offline": {
+    "restarts": 2,
+    "network_syscalls": 0,
+    "method": "strace network and socket:EACCES injection, fd_native_test"
+  },
+  "model_sha256": {
+    "mesh.fd": "f8cde914deb5788dfeec3bc0660c23e2c3dcdcfe2852a9d1135b2726d5add7b8",
+    "yunet.fd": "65345452f941a58ca4ded430f9e63a650e38826b6747de3c2d6063a0f069cc33"
+  },
+  "repacked_bytes_equal": true,
+  "linux_arm64": {
+    "compiler": "Zig 0.13.0",
+    "execution": "QEMU user emulation",
+    "c_api": "passed",
+    "backend": "NEON",
+    "observed": 10,
+    "input": [
+      1920,
+      1080
+    ],
+    "timing_used": false
+  },
+  "archives_compile_only": {
+    "aarch64-macos": "04bc3c0e80b38aadd3055d49df42ae64772959c6f9504f8f0d7b6cde1fc4def2",
+    "x86_64-windows-gnu": "90dd5794e2101dde822a101040720efa23599ba1015b2583ad9419f6c03d3f4c",
+    "aarch64-linux-musl": "e628ab2149d6fe802918468761caf0171fcfe00bf78861b4b526608080154520"
+  },
+  "ios": "cross build failed in standard library headers without Apple SDK",
+  "android": "NDK unavailable",
+  "mobile_performance": null,
+  "pose_90_recall": null,
+  "measured_release_library": "321cf2e0cae631333672a72ee4180acbebb880d5fa50800319927fb5770a6132"
+}
