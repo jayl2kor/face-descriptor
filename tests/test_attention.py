@@ -133,3 +133,61 @@ def test_wsp_luma_formats_with_padding_and_tilt():
             for p, q in zip(ref, actual, strict=True):
                 assert p.count == q.count and p.presence == q.presence
                 np.testing.assert_array_equal(p.xy, q.xy)
+
+
+NEAR = ROOT / "models/mesh-112.fd"
+
+
+@pytest.mark.parametrize("edge", [96, 128, 160, 224, 320, 480])
+def test_near_two_people_and_separate_eye_locations(edge):
+    image = cv2.imread(str(ROOT / "tests/data/duo.jpg"))[32:1312, 26:746].copy()
+    with (
+        Detector("fast", input_long=edge, hold_frames=0) as detector,
+        Mesh(NEAR, workers=1, detector=detector) as near,
+        Mesh(NEAR, workers=2) as pair,
+        Mesh(MODEL) as ref,
+    ):
+        detected = detector.detect(image, 0)
+        assert detected.count == detected.available == 2
+        assert detected.times.calls == 1
+        both = near.predict_batch(image, detected)
+        assert detector.memory + near.memory <= 4_000_000
+        for f, mark in zip(detected, both, strict=True):
+            a = ref.predict(image, f)
+            b = pair.predict(image, f)
+            assert a.count == mark.count == b.count == 106
+            np.testing.assert_allclose(b.xy, mark.xy, atol=1e-3, rtol=0)
+            delta = np.linalg.norm(mark.xy - a.xy, axis=1) / np.hypot(f.width, f.height)
+            assert np.mean(delta) < 0.035 and np.max(delta[-2:]) < 0.025
+        assert near.predict(np.zeros_like(image), detected.faces[0]).count == 0
+
+
+def test_near_rechecks_an_empty_coarse_scan_on_the_current_frame():
+    im = np.full((1280, 720, 3), 87, np.uint8)
+    im[496:784, 216:504] = cv2.resize(portrait()[16:208, 128:320], (288, 288))
+    with Detector("fast", input_long=96, hold_frames=0) as d, Mesh(NEAR) as m:
+        result = d.detect(im, 0)
+        assert result.times.calls == 2 and result.count == 1
+        face = result.faces[0]
+        assert face.source == 3 and face.last_detection_us == 0
+        assert m.predict(im, face).count == 106
+        blank = d.detect(np.zeros_like(im), 33333)
+        assert blank.times.calls == 2 and blank.count == 0
+
+
+def test_near_rechecks_one_disappearing_face_without_reusing_its_points():
+    frame = cv2.imread(str(ROOT / "tests/data/duo.jpg"))[32:1312, 26:746].copy()
+    with (
+        Detector("fast", input_long=96, hold_frames=0) as d,
+        Mesh(NEAR, detector=d) as m,
+    ):
+        both = d.detect(frame, 0)
+        assert both.times.calls == 1 and both.count == 2
+        remaining_id = min(both, key=lambda face: face.y).id
+        frame[650:1060, 140:500] = 100
+        for ts, calls in ((33333, 2), (66666, 1)):
+            result = d.detect(frame, ts)
+            assert result.times.calls == calls and result.count == 1
+            face = result.faces[0]
+            assert face.id == remaining_id and face.last_detection_us == ts
+            assert face.source != 2 and m.predict(frame, face).count == 106

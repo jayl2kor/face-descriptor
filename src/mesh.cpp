@@ -164,14 +164,14 @@ namespace attention {
 // A single two-byte read supplies both Y neighbours. Packed rows use
 // integer BT.601 luminance coefficients and never read through padding.
 template <int format>
-void luma_pixels(const fd_image& im, const Roi& roi, float* dst, int begin, int end) {
+void luma_pixels(const fd_image& im, const Roi& roi, float* dst, int begin, int end, int side) {
     using namespace fd::pixel_batch;
     F index{};
     for (int i = 0; i < width; ++i)
-        index[i] = i - (luma_side - 1) * .5f;
+        index[i] = i - (side - 1) * .5f;
     for (int y = begin; y < end; ++y) {
-        const float v = y - (luma_side - 1) * .5f;
-        for (int x = 0; x < luma_side; x += width, dst += width) {
+        const float v = y - (side - 1) * .5f;
+        for (int x = 0; x < side; x += width, dst += width) {
             const F u = index + float(x);
             F px =
                 clamp(roi.cx + roi.scale * (u * roi.cosine - v * roi.sine) - 0.5f, float(im.width - 1));
@@ -215,20 +215,20 @@ void luma_pixels(const fd_image& im, const Roi& roi, float* dst, int begin, int 
 }
 #endif
 
-void crop_luma(const fd_image& im, const Roi& roi, float* dst, int begin, int end) {
+void crop_luma(const fd_image& im, const Roi& roi, float* dst, int begin, int end, int side) {
 #if FD_VECTOR_PIXELS
     if (fd::pixel_batch::supported(im)) {
         switch (im.format) {
         case FD_RGBA:
-            return luma_pixels<FD_RGBA>(im, roi, dst, begin, end);
+            return luma_pixels<FD_RGBA>(im, roi, dst, begin, end, side);
         case FD_BGRA:
-            return luma_pixels<FD_BGRA>(im, roi, dst, begin, end);
+            return luma_pixels<FD_BGRA>(im, roi, dst, begin, end, side);
         case FD_RGB:
-            return luma_pixels<FD_RGB>(im, roi, dst, begin, end);
+            return luma_pixels<FD_RGB>(im, roi, dst, begin, end, side);
         case FD_BGR:
-            return luma_pixels<FD_BGR>(im, roi, dst, begin, end);
+            return luma_pixels<FD_BGR>(im, roi, dst, begin, end, side);
         default:
-            return luma_pixels<FD_NV12>(im, roi, dst, begin, end);
+            return luma_pixels<FD_NV12>(im, roi, dst, begin, end, side);
         }
     }
 #endif
@@ -242,9 +242,9 @@ void crop_luma(const fd_image& im, const Roi& roi, float* dst, int begin, int en
         return p[rgb ? 0 : 2] * 77 + p[1] * 150 + p[rgb ? 2 : 0] * 29;
     };
     for (int y = begin; y < end; ++y)
-        for (int x = 0; x < luma_side; ++x) {
+        for (int x = 0; x < side; ++x) {
             float u, v;
-            constexpr float offset = (192 - luma_side) / 2 + .5f;
+            const float offset = (192 - side) / 2 + .5f;
             roi.project(x + offset, y + offset, u, v);
             u = std::clamp(u - .5f, 0.f, float(im.width - 1));
             v = std::clamp(v - .5f, 0.f, float(im.height - 1));
@@ -301,12 +301,18 @@ struct fd_mesh {
     std::unique_ptr<float[]> weights;
     std::unique_ptr<uint16_t[]> half;
     std::unique_ptr<uint16_t[]> tail;
-    bool compact = false, mono = false;
+    bool compact = false, mono = false, close_up = false;
     size_t weights_count() const {
-        return mono ? attention::mono_features : compact ? attention::features : hot_count;
+        return close_up  ? attention::near_features
+               : mono    ? attention::mono_features
+               : compact ? attention::features
+                         : hot_count;
     }
     size_t tail_count() const {
-        return mono ? attention::mono_outputs : compact ? attention::outputs : params - hot_count;
+        return close_up  ? attention::near_outputs
+               : mono    ? attention::mono_outputs
+               : compact ? attention::outputs
+                         : params - hot_count;
     }
     std::shared_ptr<fd::Arena> arena;
     std::unique_ptr<fd::Workers> pool;
@@ -385,17 +391,34 @@ struct fd_mesh {
 #ifdef FD_ARM_FP16
                 if (half)
                     return attention::run_half(image, roi, out, scratch, half.get(), tail.get(), pair,
-                                               mono);
+                                               mono, close_up);
 #endif
+                if (close_up)
+                    return attention::Network<float, true>::run(image, roi, out, scratch, weights.get(),
+                                                                tail.get(), pair, true);
                 attention::Network<float>::run(image, roi, out, scratch, weights.get(), tail.get(), pair,
                                                mono);
             };
             infer();
-            // When the source is already being enlarged, background can
-            // dominate a small detection. Retry once with less context and
-            // the same presence threshold. Do not alter accepted coordinates.
-            if (!out.count && roi.scale < 1.f) {
-                roi.scale = 1.15f * std::max(f.width, f.height) / side;
+            // Retry once, keeping the same presence threshold. A small
+            // detection may contain too much background. For a close-up
+            // with unreliable eye alignment, the eye-to-mouth axis gives
+            // a second roll estimate before tightening the crop.
+            if (!out.count && (close_up || roi.scale < 1.f)) {
+                const float span = std::max(f.width, f.height);
+                if (close_up && roi.scale >= 1.f) {
+                    const auto* p = f.points;
+                    const float dx = (p[6] + p[8] - p[0] - p[2]) * .5f;
+                    const float dy = (p[7] + p[9] - p[1] - p[3]) * .5f;
+                    const float length = std::hypot(dx, dy);
+                    if (length > .1f * span && length < span) {
+                        roi.cosine = dy / length;
+                        roi.sine = -dx / length;
+                    }
+                    roi.scale = 1.35f * span / side;
+                } else {
+                    roi.scale = 1.15f * span / side;
+                }
                 infer();
             }
             return;
@@ -428,7 +451,8 @@ static int create_mesh(fd_engine* engine, const char* path, int workers, fd_mesh
     try {
         std::unique_ptr<fd_mesh> mesh(new fd_mesh);
         fd::ModelReader model(path);
-        mesh->mono = model.type("FDWY0106");
+        mesh->close_up = model.type("FDNA0106");
+        mesh->mono = mesh->close_up || model.type("FDWY0106");
         mesh->compact = mesh->mono || model.type("FDMA0106");
         if (!mesh->compact && !model.type("FDM20002"))
             return FD_MODEL_ERROR;
@@ -482,12 +506,15 @@ void fd_mesh_destroy(fd_mesh* mesh) {
     delete mesh;
 }
 int fd_mesh_input_size(const fd_mesh* mesh) {
-    return mesh ? (mesh->compact ? 192 : 256) : 0;
+    return mesh ? (mesh->close_up ? attention::near_side : mesh->compact ? 192 : 256) : 0;
 }
 const char* fd_mesh_model_name(const fd_mesh* mesh) {
     if (!mesh)
         return "none";
-    return mesh->mono ? "WSP_192" : mesh->compact ? "FAST_192" : "STANDARD_256";
+    return mesh->close_up  ? "NEAR_112"
+           : mesh->mono    ? "WSP_192"
+           : mesh->compact ? "FAST_192"
+                           : "STANDARD_256";
 }
 size_t fd_mesh_memory_bytes(const fd_mesh* mesh) {
     if (!mesh)

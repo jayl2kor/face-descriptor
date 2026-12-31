@@ -12,7 +12,7 @@ double elapsed(Clock::time_point t) {
 }
 constexpr int candidate_cap = 2048;
 bool valid_options(const fd_options& o) {
-    return o.motion_regions >= 0 && o.motion_regions <= 8 && o.input_long >= 128 &&
+    return o.motion_regions >= 0 && o.motion_regions <= 8 && o.input_long >= 96 &&
            o.input_long <= 1280 && o.input_long % 32 == 0 && (o.square == 0 || o.square == 1) &&
            o.max_faces > 0 && o.max_faces <= FD_CAPACITY &&
            (!o.tile_size || (o.tile_size >= 128 && o.tile_size <= 4096)) && o.tile_budget >= 0 &&
@@ -187,6 +187,20 @@ struct fd_engine {
         }
         const bool crowd = small >= 4;
         pass({0, 0, w, h}, crowd ? 480 : options.input_long, FD_GLOBAL);
+        // On the 96px close-up preset a medium face can fall below the
+        // detector's usable scale. Repeat the full scan on this same image
+        // if it is empty or if a person seen on the last frame disappeared.
+        if (!crowd && options.input_long == 96) {
+            bool retry = !used;
+            for (int i = 0; video && !retry && i < tracker.count; ++i) {
+                const auto& track = tracker.active[i];
+                retry = !track.missed &&
+                        std::none_of(candidates.begin(), candidates.begin() + used,
+                                     [&](const fd_face& f) { return iou(track.face, f) > 0.2f; });
+            }
+            if (retry)
+                pass({0, 0, w, h}, 224, FD_REFINED);
+        }
         if (!crowd && video && interval && options.input_long < 640) {
             const bool full = index % interval == 0;
             if (full)

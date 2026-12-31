@@ -39,7 +39,7 @@ enum fd_flags {
 enum fd_source { FD_GLOBAL = 0, FD_TILE = 1, FD_PREDICTED = 2, FD_REFINED = 3, FD_MOTION = 4 };
 
 typedef struct {
-    int32_t input_long; /* multiple of 32, 128..1280 */
+    int32_t input_long; /* multiple of 32, 96..1280. 96 retries missing faces at 224 */
     int32_t square;     /* pad to a square instead of the smallest stride grid */
     int32_t max_faces;
     int32_t tile_size;       /* original pixels, 0 disables supplementary scan */
@@ -89,7 +89,7 @@ typedef struct {
 
 /* Optional landmarks. Output ordering is defined in landmark-map.csv.
  * Only pass a face from this exact image. Low presence returns count=0.
- * mesh.fd supports 106/240/280 points. mesh-192.fd and mesh-192-wsp.fd support 106.
+ * mesh.fd supports 106/240/280 points. mesh-192.fd, mesh-192-wsp.fd and mesh-112.fd support 106.
  * Pose degrees are approximate, in the source camera frame. */
 int fd_mesh_create(const char* model_path, fd_mesh** out);
 /* Optional fixed-size batch executor. Workers includes the calling thread.

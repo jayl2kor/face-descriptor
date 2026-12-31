@@ -45,11 +45,18 @@ endif()
 install(TARGETS fdsdk)
 install(FILES include/fdsdk.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 install(FILES models/yunet.fd models/LICENSE.YuNet models/mesh.fd models/mesh-192.fd
-        models/mesh-192-wsp.fd models/landmark-map.csv models/LICENSE.Apache-2.0 models/NOTICE.md
+        models/mesh-192-wsp.fd models/mesh-112.fd models/landmark-map.csv models/LICENSE.Apache-2.0 models/NOTICE.md
         DESTINATION ${CMAKE_INSTALL_DATADIR}/fdsdk)
 
 option(FD_TOOLS "Build command-line benchmark and validation tools" ON)
 if(FD_TOOLS)
+    if(NOT CMAKE_CROSSCOMPILING AND UNIX)
+        add_executable(fd_near_features EXCLUDE_FROM_ALL tools/near_features.cpp)
+        target_compile_features(fd_near_features PRIVATE cxx_std_17)
+        target_include_directories(fd_near_features PRIVATE src)
+        target_link_libraries(fd_near_features PRIVATE fdsdk)
+        target_compile_options(fd_near_features PRIVATE $<TARGET_PROPERTY:fdsdk,COMPILE_OPTIONS>)
+    endif()
     add_executable(fd_bench tools/bench.cpp)
     add_executable(fd_live_bench tools/live_bench.cpp)
     set(fd_tool_targets fd_bench fd_live_bench)
@@ -80,7 +87,8 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/models/yunet.fd"
         "${CMAKE_CURRENT_SOURCE_DIR}/models/mesh.fd"
         "${CMAKE_CURRENT_SOURCE_DIR}/models/mesh-192.fd"
-        "${CMAKE_CURRENT_SOURCE_DIR}/models/mesh-192-wsp.fd")
+        "${CMAKE_CURRENT_SOURCE_DIR}/models/mesh-192-wsp.fd"
+        "${CMAKE_CURRENT_SOURCE_DIR}/models/mesh-112.fd")
     add_executable(fd_pixels_test tests/pixels.cpp)
     target_compile_features(fd_pixels_test PRIVATE cxx_std_17)
     target_compile_options(fd_pixels_test PRIVATE $<TARGET_PROPERTY:fdsdk,COMPILE_OPTIONS>)

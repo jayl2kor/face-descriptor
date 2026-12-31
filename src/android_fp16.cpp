@@ -113,15 +113,20 @@ void half_features(const fd_image& im, const Roi& roi, float* work, const uint16
     expand(a, work, output);
 }
 
-void attention::crop_luma(const fd_image& im, const Roi& roi, uint16_t* dst, int begin, int end) {
+void attention::crop_luma(const fd_image& im, const Roi& roi, uint16_t* dst, int begin, int end,
+                          int side) {
     alignas(64) float pixels[luma_side * 3];
     assert(end - begin <= 3);
-    crop_luma(im, roi, pixels, begin, end);
-    narrow(pixels, dst, (end - begin) * luma_side);
+    crop_luma(im, roi, pixels, begin, end, side);
+    narrow(pixels, dst, (end - begin) * side);
 }
 
 void attention::run_half(const fd_image& im, const Roi& roi, fd_landmark_result& out, float* work,
-                         const uint16_t* weights, const uint16_t* tail, Workers* pair, bool mono) {
+                         const uint16_t* weights, const uint16_t* tail, Workers* pair, bool mono,
+                         bool close_up) {
+    if (close_up)
+        return Network<uint16_t, true>::run(im, roi, out, reinterpret_cast<uint16_t*>(work), weights,
+                                            tail, pair, true);
     Network<uint16_t>::run(im, roi, out, reinterpret_cast<uint16_t*>(work), weights, tail, pair, mono);
 }
 } // namespace fd::mesh
