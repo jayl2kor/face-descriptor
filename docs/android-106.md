@@ -4,7 +4,7 @@ Android 7.0 이상(API 24+)에서 64비트 ARM 앱을 지원하는 갤럭시용 
 
 | 세로 카메라 입력 | 설정 | 실제 검출 크기 | 용도 |
 | --- | --- | --- | --- |
-| 360×640, 720×1280, 1080×1920 | 96 | 64×96 | 가까운 1·2명용 기본값. 미검출 시 128×224 재검출 |
+| 360×640, 720×1280, 1080×1920 | 96 | 64×96 | 가까운 1·2명용 기본값. 필요할 때 원본 영역이나 전체 화면 재검사 |
 | 동일 | 128 | 96×128 | 가까운 인물, 고정 크기 비교 |
 | 동일 | 160 | 96×160 | 가까운 인물, 고정 크기 비교 |
 | 동일 | 224 | 128×224 | 얼굴 크기가 변할 때 우선 비교 |
@@ -13,13 +13,15 @@ Android 7.0 이상(API 24+)에서 64비트 ARM 앱을 지원하는 갤럭시용 
 
 검출기의 가로·세로는 32의 배수다. 224에서는 9:16 영상을 126×224로 맞추고 좌우에 1픽셀씩 채운다. 가로 영상은 두 축을 바꾼다. 원본을 앱에서 먼저 축소할 필요가 없다. 106점은 **원본 영상**에서 각 얼굴을 선택한 모델 크기로 잘라 매번 계산한다. 작은 얼굴이 누락될 수 있으므로 224에서는 실제 인원과 검출 수를 함께 확인한다.
 
-**기본 근거리 설정**은 검출 긴 변 96px, 106점 입력 80×80, CPU 1스레드다. 두 사람이 같이 나오는 셀피처럼 얼굴이 크게 보일 때 쓴다. 96에서 얼굴을 전혀 찾지 못했거나 직전 프레임의 얼굴과 겹치는 검출이 없으면 같은 프레임 전체를 224로 다시 검사한다. 이 추가 시간도 호출에 포함한다. 처음부터 한 명만 검출되면 새로 들어온 작은 얼굴을 놓칠 수 있다. 그럴 때는 224 이상으로 올린다. 검출 인원을 두 명으로 제한하지 않는다.
+**시험판 7의 기본 설정**은 검출 긴 변 96px, 106점 입력 80×80, CPU 1스레드다. 매 프레임 전체 화면을 검사한다. 작은 얼굴이 사라지면 원본의 해당 영역을 64×64로, 첫 화면에서 다른 얼굴이 있을 만한 곳이나 새 움직임이 보이면 96×96으로 추가 검사한다. 찾지 못했거나 위치가 불분명할 때는 전체 화면을 긴 변 224px 또는 320px로 다시 검사할 수 있다. 이 시간은 검출과 전체 호출 시간에 포함된다. 검출 인원은 두 명으로 제한하지 않는다.
 
-**106점 모델은 검출 크기와 별도로 선택한다.** `106점 80px · 고속`은 얼굴별로 밝기 정보 80×80을 사용한다. 눈과 입의 세부 위치가 112px 모델과 달라질 수 있다. `106점 112px · 근거리`는 밝기 정보와 보정된 회귀식으로 양쪽 홍채를 포함한 모든 점을 매번 계산한다. 홍채 위치와 윤곽의 정확도가 중요하면 같은 영상에 WSP나 컬러 모델을 비교한다. `106점 WSP · 128/192px`는 검출 상자의 긴 변이 원본에서 96px 이상이면 중앙 128×128의 밝기 정보를 쓴다. 더 작은 얼굴에는 192×192 RGB 입력을 쓴다. 기존 192px 좌표계를 유지하며 매 프레임 얼굴별로 양쪽 홍채까지 다시 계산한다. 모델을 바꾸면 얼굴 윤곽이 이동하거나 점이 더 흔들릴 수 있다. 작은 얼굴에서 첫 판정이 실패하면 여백을 줄여 한 번 더 추론한다. 80px와 112px 모델은 큰 얼굴에서도 첫 판정에 실패하면 눈과 입의 위치로 기울기를 다시 추정하고 한 번 더 추론한다. 같은 조건에서 `106점 192px · 컬러`와 `106점 256px · 기존`을 비교할 수 있다. [전원 106점의 3ms 시험과 큰 얼굴 샘플](https://github.com/jayl2kor/face-descriptor/blob/v0.1.0-android.6/docs/22-lite-106.md)
+한 스트림에서 같은 인물이 움직이면 이전 영상의 밝기 표본과 현재 원본을 비교해 얼굴을 자르는 위치를 안정화한다. 106점은 매번 현재 영상에서 새로 추론한다. 새 인물이 배경과 비슷하거나 가려진 경우 여전히 놓칠 수 있다. 검출과 106점의 합계인 `wall_ms`와 추가 검사가 실행된 프레임 수 `extra_pass_frames`를 함께 비교한다. [초기·직전 버전과 인식률 비교](https://github.com/jayl2kor/face-descriptor/blob/v0.1.0-android.7/docs/23-recall-106.md)
+
+**106점 모델은 검출 크기와 별도로 선택한다.** `106점 80px · 고속`은 얼굴별로 밝기 정보 80×80을 사용한다. 시험판 7에서는 얼굴과 홍채 추정기를 추가 학습하고 원본에서 눈 주변의 밝기를 읽어 홍채 위치를 보정한다. 눈과 입의 세부 위치가 112px 모델과 달라질 수 있다. `106점 112px · 근거리`는 밝기 정보와 보정된 회귀식으로 양쪽 홍채를 포함한 모든 점을 매번 계산한다. 홍채 위치와 윤곽의 정확도가 중요하면 같은 영상에 WSP나 컬러 모델을 비교한다. `106점 WSP · 128/192px`는 검출 상자의 긴 변이 원본에서 96px 이상이면 중앙 128×128의 밝기 정보를 쓴다. 더 작은 얼굴에는 192×192 RGB 입력을 쓴다. 기존 192px 좌표계를 유지하며 매 프레임 얼굴별로 양쪽 홍채까지 다시 계산한다. 모델을 바꾸면 얼굴 윤곽이 이동하거나 점이 더 흔들릴 수 있다. 작은 얼굴에서 첫 판정이 실패하면 여백을 줄여 한 번 더 추론한다. 80px와 112px 모델은 큰 얼굴에서도 첫 판정에 실패하면 눈과 입의 위치로 기울기를 다시 추정하고 한 번 더 추론한다. 같은 조건에서 `106점 192px · 컬러`와 `106점 256px · 기존`을 비교할 수 있다. [시험판 6의 3ms 시험과 큰 얼굴 샘플](https://github.com/jayl2kor/face-descriptor/blob/v0.1.0-android.6/docs/22-lite-106.md)
 
 ## 갤럭시에 테스트 앱 설치하기
 
-1. [GitHub 시험판](https://github.com/jayl2kor/face-descriptor/releases/tag/v0.1.0-android.6)에서 [fdsdk-galaxy-arm64.apk](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.6/fdsdk-galaxy-arm64.apk)를 받는다. 파일을 확인하려면 같은 페이지의 [SHA256SUMS.txt](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.6/SHA256SUMS.txt)와 내려받은 파일의 SHA-256을 대조한다.
+1. [GitHub 시험판](https://github.com/jayl2kor/face-descriptor/releases/tag/v0.1.0-android.7)에서 [fdsdk-galaxy-arm64.apk](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.7/fdsdk-galaxy-arm64.apk)를 받는다. 파일을 확인하려면 같은 페이지의 [SHA256SUMS.txt](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.7/SHA256SUMS.txt)와 내려받은 파일의 SHA-256을 대조한다.
 2. 갤럭시의 **내 파일 → 다운로드**에서 APK를 열고 설치한다. 테스트 인증서로 서명한 앱이다. 기기 또는 조직의 설치 정책을 따른다. 개발용 기기에 ADB가 이미 연결돼 있다면 아래 명령으로도 설치할 수 있다.
 3. **FDSDK 106**을 연다. 샘플에 얼굴 상자와 106점이 보이는지 확인한 뒤 **사진 선택**을 눌러 한 장을 분석한다. 사진을 누를 때마다 얼굴별 확대 화면과 전체 사진을 순서대로 보여 준다. 사진은 긴 변이 약 2,048px 이내가 되도록 축소해 읽으며, 앱에서 업로드하거나 파일로 저장하지 않는다. 작은 얼굴은 480px를 선택한 뒤 사진을 다시 열어 비교한다.
 4. **검출과 106점 성능 측정**에서 기본값인 720×1280, 검출 96px, 106점 80px, CPU 1스레드, NV12, 600프레임·30fps로 시작한다. **전원 106점 3ms 이내**가 600/600이고 **106점 3ms · SDK 4MB**에 **통과**가 뜨는지 확인한다. 이 판정에는 첫 실행도 포함한다. 검출까지 포함한 호출 평균, P95, 얼굴 위치와 앱 CPU도 기록한다. 화면에서 읽은 픽셀을 쓰는 앱과 비교할 때는 **RGBA · 읽기 완료 후**도 선택한다. 이 옵션에서는 미리 RGBA로 변환한 샘플로 측정한다. 같은 해상도의 **2명** 입력으로 바꿔 두 얼굴의 106점이 모두 나오는지 확인한다. 1080×1920과 360×640에도 각각 1명과 2명 샘플이 있다. 같은 입력을 224px + WSP로도 비교한다. 작은 얼굴은 320·480도 측정한다. 3840×2160을 선택하면 기존 10명 시험을 실행한다. 프레임을 버리지 않으므로 600프레임에 20초 이상 걸릴 수 있다.
@@ -35,7 +37,7 @@ adb shell am start -n org.fdsdk.galaxy/org.fdsdk.GalaxyActivity
 
 ## Kotlin과 Java 앱에 AAR 연결하기
 
-[fdsdk-android-arm64.aar](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.6/fdsdk-android-arm64.aar)를 앱 모듈의 `libs/`에 두고 `app/build.gradle.kts`에 추가한다. ARM64 라이브러리, JNI, 모델, 점 순서 CSV와 고지가 AAR에 들어 있다. 같은 모듈에 ZIP의 공유 라이브러리를 중복으로 넣지 않는다. [Android 라이브러리 연동 안내](https://developer.android.com/studio/projects/android-library)에서 로컬 AAR 사용법을 확인할 수 있다.
+[fdsdk-android-arm64.aar](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.7/fdsdk-android-arm64.aar)를 앱 모듈의 `libs/`에 두고 `app/build.gradle.kts`에 추가한다. ARM64 라이브러리, JNI, 모델, 점 순서 CSV와 고지가 AAR에 들어 있다. 같은 모듈에 ZIP의 공유 라이브러리를 중복으로 넣지 않는다. [Android 라이브러리 연동 안내](https://developer.android.com/studio/projects/android-library)에서 로컬 AAR 사용법을 확인할 수 있다.
 
 ```kotlin
 android {
@@ -49,7 +51,7 @@ dependencies {
 }
 ```
 
-**기본 동작이 변경됐다.** `Face106.open(context, 96)`은 `LITE_80`, 나머지 크기는 `WSP_192`를 사용한다. 직전 시험판의 96px 기본 모델은 `Face106.open(context, 96, Face106.Model.NEAR_112, 1)`로 선택한다. 둘 다 추론은 호출 스레드 하나에서 진행한다. 모델만 지정해도 1스레드다. 이전 두 인자 호출과 같은 모델과 스레드 수를 쓰려면 `Face106.open(context, 224, Face106.Model.STANDARD_256, 2)`를 사용한다. 직전 192px 컬러 모델은 `Face106.Model.FAST_192`로 선택한다. 한 스트림에 한 인스턴스를 만든다. 초기화와 추론은 UI 스레드 밖에서 실행하고 프레임마다 같은 결과 버퍼를 재사용한다. 예제의 `analyze`는 검출한 모든 얼굴에 106점이 있을 때 결과를 돌려준다.
+**시험판 6과 기본 설정이 같다.** `Face106.open(context, 96)`은 `LITE_80`, 나머지 크기는 `WSP_192`를 사용한다. 시험판 5의 96px 기본 모델은 `Face106.open(context, 96, Face106.Model.NEAR_112, 1)`로 선택한다. 둘 다 추론은 호출 스레드 하나에서 진행한다. 모델만 지정해도 1스레드다. 이전 두 인자 호출과 같은 모델과 스레드 수를 쓰려면 `Face106.open(context, 224, Face106.Model.STANDARD_256, 2)`를 사용한다. 192px 컬러 모델은 `Face106.Model.FAST_192`로 선택한다. 한 스트림에 한 인스턴스를 만든다. 초기화와 추론은 UI 스레드 밖에서 실행하고 프레임마다 같은 결과 버퍼를 재사용한다. 예제의 `analyze`는 검출한 모든 얼굴에 106점이 있을 때 결과를 돌려준다.
 
 ```kotlin
 import android.content.Context
@@ -82,7 +84,7 @@ class FaceStream(context: Context) : Closeable {
 
 ## 네이티브 ZIP으로 C와 C++에 연결하기
 
-[네이티브 ZIP](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.6/fdsdk-android-arm64-106.zip)을 풀고 아래 상대 경로를 사용한다. 모델 로드와 스레드 생성은 영상 처리 전에 한 번만 한다.
+[네이티브 ZIP](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.7/fdsdk-android-arm64-106.zip)을 풀고 아래 상대 경로를 사용한다. 모델 로드와 스레드 생성은 영상 처리 전에 한 번만 한다.
 
 - `lib/libfdsdk.so`와 `include/fdsdk.h`를 C/C++ 프로젝트에 연결한다. C ABI 2에서 `fd_mesh_create_for_engine`과 `fd_landmarks_batch`를 지원한다.
 - `share/fdsdk/yunet.fd`와 선택한 모델을 앱에서 읽을 수 있는 일반 파일로 준비한다. `share/fdsdk/mesh-80.fd`, `share/fdsdk/mesh-112.fd`, `share/fdsdk/mesh-192-wsp.fd`와 `share/fdsdk/mesh-192.fd`는 106점 전용이고 `share/fdsdk/mesh.fd`는 106·240·280점을 지원한다. `fd_mesh_model_name(mesh)`로 모델을 확인한다. `fd_mesh_input_size(mesh)`는 WSP와 컬러 192 모델에서 모두 192를 반환한다. 모델 로더에는 실제 파일 경로를 넘긴다. 해당 디렉터리에 좌표 순서를 정의한 CSV와 모델 고지가 있다.

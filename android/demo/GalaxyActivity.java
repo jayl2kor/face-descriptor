@@ -117,7 +117,7 @@ public final class GalaxyActivity extends Activity {
         progress.setIndeterminate(true);
         progress.setVisibility(View.GONE);
         bench.addView(progress, -1, dp(12));
-        report = text(bench, "96px는 가까운 1~2명용입니다. 얼굴이 작거나 누락되면 224px 이상과 WSP를 선택하세요.", 15, INK, false);
+        report = text(bench, "96px는 작은 얼굴을 원본에서 추가로 찾습니다. 누락이 계속되면 224px 이상과 WSP를 비교하세요.", 15, INK, false);
         report.setTextIsSelectable(true);
         share = button(row(bench), "측정 JSON 공유", false);
         share.setVisibility(View.GONE);
