@@ -215,7 +215,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--model",
-        choices=("mesh.fd", "mesh-192.fd", "mesh-192-wsp.fd", "mesh-112.fd"),
+        choices=(
+            "mesh-80.fd",
+            "mesh.fd",
+            "mesh-192.fd",
+            "mesh-192-wsp.fd",
+            "mesh-112.fd",
+        ),
         default="mesh.fd",
     )
     parser.add_argument("--edges", nargs="+", type=int, default=[224, 320, 480])

@@ -1,0 +1,148 @@
+{
+  "platform": "Android arm64-v8a, qemu-aarch64-static, 1 worker, NV12, edge 96",
+  "instruction_sample": "First 720x1280 input/duo frame. Dynamic instructions in libfdsdk.so, from fd_process and fd_landmarks_batch to next marker. Not cycles or time.",
+  "versions": {
+    "android.5": {
+      "landmark_input": 112,
+      "library_sha256": "69fab31b1e39e84a06344a35aa94ef2eaf26e07dfd39ae20cbe73ce661cbf961"
+    },
+    "android.6": {
+      "landmark_input": 80,
+      "library_sha256": "199512c9deec6859331232df17504a647538a62281d4b74f3d8753f03dda6119"
+    }
+  },
+  "max": {
+    "arithmetic": "FP16",
+    "instructions": [
+      {
+        "version": "android.5",
+        "people": 1,
+        "detection": 1424238,
+        "landmarks": 3331099
+      },
+      {
+        "version": "android.6",
+        "people": 1,
+        "detection": 1424238,
+        "landmarks": 1690079
+      },
+      {
+        "version": "android.5",
+        "people": 2,
+        "detection": 1427829,
+        "landmarks": 6662028
+      },
+      {
+        "version": "android.6",
+        "people": 2,
+        "detection": 1427829,
+        "landmarks": 3379986
+      }
+    ],
+    "closeups": [
+      {
+        "cropped": false,
+        "frames": 288,
+        "single_face_iou_50_and_all_106": 288,
+        "min_iou": 0.624052,
+        "frames_with_points_outside_image": 0
+      },
+      {
+        "cropped": true,
+        "frames": 128,
+        "single_face_iou_50_and_all_106": 128,
+        "min_iou": 0.706463,
+        "frames_with_points_outside_image": 92
+      }
+    ],
+    "identical_1_vs_2_workers": {
+      "widths": [
+        360,
+        720,
+        1080
+      ],
+      "detector_edges": [
+        96,
+        128,
+        160,
+        224,
+        320,
+        480
+      ],
+      "people": [
+        1,
+        2
+      ],
+      "frames": 36,
+      "faces": 54
+    },
+    "sdk_bytes": 1709992
+  },
+  "cortex-a53": {
+    "arithmetic": "FP32",
+    "instructions": [
+      {
+        "version": "android.5",
+        "people": 1,
+        "detection": 2453953,
+        "landmarks": 6251768
+      },
+      {
+        "version": "android.6",
+        "people": 1,
+        "detection": 2453953,
+        "landmarks": 3119409
+      },
+      {
+        "version": "android.5",
+        "people": 2,
+        "detection": 2457572,
+        "landmarks": 12503366
+      },
+      {
+        "version": "android.6",
+        "people": 2,
+        "detection": 2457572,
+        "landmarks": 6238646
+      }
+    ],
+    "closeups": [
+      {
+        "cropped": false,
+        "frames": 288,
+        "single_face_iou_50_and_all_106": 288,
+        "min_iou": 0.623366,
+        "frames_with_points_outside_image": 0
+      },
+      {
+        "cropped": true,
+        "frames": 128,
+        "single_face_iou_50_and_all_106": 128,
+        "min_iou": 0.706182,
+        "frames_with_points_outside_image": 92
+      }
+    ],
+    "identical_1_vs_2_workers": {
+      "widths": [
+        360,
+        720,
+        1080
+      ],
+      "detector_edges": [
+        96,
+        128,
+        160,
+        224,
+        320,
+        480
+      ],
+      "people": [
+        1,
+        2
+      ],
+      "frames": 36,
+      "faces": 54
+    },
+    "sdk_bytes": 1905128
+  }
+}

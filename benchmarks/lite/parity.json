@@ -1,0 +1,62 @@
+{
+  "base": "f2d59fb261edb25eb9cc3d83d2221c8938752ff19ad67bd54a942d178940f886",
+  "candidate": "aca1bcaf8c5ff155f53d73737eed9fc48e47e6ba65fef26ca7ee1fcbbe071c7b",
+  "equal": [
+    {
+      "workers": 1,
+      "model": "mesh-112.fd",
+      "frames": 288,
+      "faces": 432,
+      "points": 45792
+    },
+    {
+      "workers": 2,
+      "model": "mesh-112.fd",
+      "frames": 288,
+      "faces": 432,
+      "points": 45792
+    },
+    {
+      "workers": 1,
+      "model": "mesh-192-wsp.fd",
+      "frames": 288,
+      "faces": 432,
+      "points": 45792
+    },
+    {
+      "workers": 2,
+      "model": "mesh-192-wsp.fd",
+      "frames": 288,
+      "faces": 432,
+      "points": 45792
+    },
+    {
+      "workers": 1,
+      "model": "mesh-192.fd",
+      "frames": 288,
+      "faces": 432,
+      "points": 45792
+    },
+    {
+      "workers": 2,
+      "model": "mesh-192.fd",
+      "frames": 288,
+      "faces": 432,
+      "points": 45792
+    },
+    {
+      "workers": 1,
+      "model": "mesh.fd",
+      "frames": 288,
+      "faces": 432,
+      "points": 45792
+    },
+    {
+      "workers": 2,
+      "model": "mesh.fd",
+      "frames": 288,
+      "faces": 432,
+      "points": 45792
+    }
+  ]
+}
