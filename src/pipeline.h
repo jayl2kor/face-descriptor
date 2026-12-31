@@ -45,10 +45,22 @@ struct Track {
     float vx = 0, vy = 0;
     int missed = 0;
 };
+
+// Align a stable track against a few samples of the current camera buffer.
+// The result corrects crop jitter only on a good photometric match.
+struct TrackPatch {
+    static constexpr int radius = 3;
+    int x = 0, y = 0, sx = 0, sy = 0;
+    uint8_t values[2 * radius + 1][2 * radius + 1]{};
+    void capture(const fd_image&, const fd_face&);
+    void align(const fd_image&, const fd_face& old, fd_face& now) const;
+};
 struct Tracker {
+    TrackPatch patches[2];
     std::array<Track, FD_CAPACITY> active{};
     int count = 0;
     uint64_t next_id = 1;
-    void update(fd_face* found, int n, const fd_options& opt, int64_t ts, float dt, fd_result& out);
+    void update(const fd_image& im, fd_face* found, int n, const fd_options& opt, int64_t ts, float dt,
+                fd_result& out);
 };
 } // namespace fd

@@ -81,4 +81,131 @@ int MotionGrid::propose(const fd_image& im, bool reset, const fd_face* faces, in
     }
     return count;
 }
+
+// Search in the upright detector grid. This keeps the contrast tests and
+// crop bounds independent of how the camera stores its rows.
+static fd_face upright(const fd_image& im, fd_face f) {
+    if (im.rotation == 90 || im.rotation == 180)
+        f.y = im.height - f.y - f.height;
+    if (im.rotation == 180 || im.rotation == 270)
+        f.x = im.width - f.x - f.width;
+    if (im.rotation % 180) {
+        std::swap(f.x, f.y);
+        std::swap(f.width, f.height);
+    }
+    return f;
+}
+
+static Rect window(const fd_image& im, int cx, int cy, int side) {
+    const int w = im.rotation % 180 ? im.height : im.width;
+    const int h = im.rotation % 180 ? im.width : im.height;
+    side = std::clamp(side, 64, std::min(w, h));
+    return {std::clamp(cx - side / 2, 0, w - side), std::clamp(cy - side / 2, 0, h - side), side, side};
+}
+
+CloseSearch::Hint CloseSearch::propose(const fd_image& im, const fd_face* found, Rect& result) {
+    const bool reset = !ready;
+    ready = true;
+    const int w = im.rotation % 180 ? im.height : im.width;
+    const int h = im.rotation % 180 ? im.width : im.height;
+    const int edge = std::max(w, h);
+    const int nx = std::max(1, (w * grid + edge / 2) / edge),
+              ny = std::max(1, (h * grid + edge / 2) / edge);
+    const int channels = im.format < FD_BGRA ? 3 : im.format < FD_NV12 ? 4 : 1;
+    constexpr int step = 4, bins = grid / step;
+    struct Bin {
+        int n = 0, x = 0, y = 0;
+    };
+    Bin counts[bins][bins]{};
+    const auto* origin = im.planes[0] + (channels > 1);
+    ptrdiff_t dx = channels, dy = im.strides[0];
+    if (im.rotation == 90 || im.rotation == 180) {
+        origin += (im.height - 1) * dy;
+        dy = -dy;
+    }
+    if (im.rotation == 180 || im.rotation == 270) {
+        origin += (im.width - 1) * dx;
+        dx = -dx;
+    }
+    if (im.rotation % 180)
+        std::swap(dx, dy);
+    ptrdiff_t xs[grid];
+    for (int x = 0; x < nx; ++x)
+        xs[x] = ((2 * x + 1) * w / (2 * nx)) * dx;
+    int l = 0, r = 0, t = 0, b = 0;
+    const auto f = found ? upright(im, *found) : fd_face{};
+    if (found) {
+        l = int((f.x - .5f * f.width) * nx / w);
+        r = int((f.x + 1.5f * f.width) * nx / w) + 1;
+        t = int((f.y - .5f * f.height) * ny / h);
+        b = int((f.y + 1.5f * f.height) * ny / h) + 1;
+    }
+    int changes = 0;
+    for (int y = 0; y < ny; ++y) {
+        const auto* p = origin + ((2 * y + 1) * h / (2 * ny)) * dy;
+        auto* row = previous + y * grid;
+        for (int x = 0; x < nx; ++x) {
+            const int v = p[xs[x]];
+            const int delta = std::abs(int(row[x]) - v);
+            row[x] = uint8_t(v);
+            if (x >= l && x < r && y >= t && y < b)
+                continue;
+            // Use spatial contrast on a fresh stream, temporal contrast thereafter.
+            if (reset) {
+                if ((!x || std::abs(v - row[x - 1]) < 30) && (!y || std::abs(v - (row - grid)[x]) < 30))
+                    continue;
+            } else if (delta < 32)
+                continue;
+            auto& item = counts[y / step][x / step];
+            ++item.n;
+            item.x += x;
+            item.y += y;
+            ++changes;
+        }
+    }
+    if (changes < 8)
+        return none;
+    // Combine four neighboring bins to avoid splitting a face at a bin edge.
+    Bin best{};
+    for (int j = 0; j < bins - 1; ++j)
+        for (int i = 0; i < bins - 1; ++i) {
+            Bin cur{};
+            for (int dy = 0; dy < 2; ++dy)
+                for (int dx = 0; dx < 2; ++dx) {
+                    auto& a = counts[j + dy][i + dx];
+                    cur.n += a.n;
+                    cur.x += a.x;
+                    cur.y += a.y;
+                }
+            if (cur.n > best.n)
+                best = cur;
+        }
+    // A weak response needs to be spatially concentrated. Widespread
+    // motion (e.g. moving the phone) is a poor cue for a second face.
+    if (reset) {
+        // A close-up often leaves strong hair or shoulder edges around
+        // the box. Require a distinct cluster in the remaining space.
+        if (found && f.width >= .5f * std::min(w, h) && (best.n < 22 || best.n * 2 < changes))
+            return none;
+        if (best.n < 8 || (best.n < 16 && best.n * 2 < changes))
+            return none;
+    } else if (best.n < 10 || best.n * 6 < changes || (best.n < 14 && best.n * 2 < changes) ||
+               (best.n < 36 && best.n * 4 < changes))
+        return none;
+    if ((reset && changes > 3 * best.n) || (!found && (!reset || changes >= 60)))
+        return broad;
+    const bool tight =
+        changes < 60 || (best.n <= 40 && changes < 90 && found && f.width < .45f * std::min(w, h));
+    result = window(im, (2 * best.x + best.n) * w / (2 * nx * best.n),
+                    (2 * best.y + best.n) * h / (2 * ny * best.n),
+                    int(std::min(w, h) * (tight ? .36f : .56f)));
+    return local;
+}
+
+Rect near_track(const fd_image& im, const fd_face& face) {
+    const auto f = upright(im, face);
+    return window(im, int(f.x + f.width / 2), int(f.y + f.height / 2),
+                  int(2.45f * std::max(f.width, f.height)));
+}
+
 } // namespace fd

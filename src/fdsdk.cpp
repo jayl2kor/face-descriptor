@@ -48,6 +48,7 @@ struct fd_engine {
     YuNet net;
     Tracker tracker;
     Snapshot prev;
+    CloseSearch search;
     std::unique_ptr<MotionGrid> motion;
     uint64_t index = 0;
     int cursor = 0;
@@ -116,6 +117,37 @@ struct fd_engine {
         }
     }
 
+    // Neighboring cells can swap rank at 96px. Average their geometry
+    // within the same pass type, keeping the winning score and source.
+    void fuse(int i) {
+        auto& face = candidates[i];
+        const auto anchor = face;
+        float weight = 1;
+        for (int k = i + 1; k < used; ++k) {
+            const auto& peer = candidates[k];
+            if (face.score - peer.score > .20f)
+                break;
+            if (face.source != peer.source || iou(anchor, peer) < .55f)
+                continue;
+            const float v = peer.score / face.score;
+            weight += v;
+            face.x += peer.x * v;
+            face.y += peer.y * v;
+            face.width += peer.width * v;
+            face.height += peer.height * v;
+            for (int j = 0; j < 10; ++j)
+                face.points[j] += peer.points[j] * v;
+        }
+        if (weight == 1)
+            return;
+        face.x /= weight;
+        face.y /= weight;
+        face.width /= weight;
+        face.height /= weight;
+        for (float& p : face.points)
+            p /= weight;
+    }
+
     int suppress(fd_result& result) {
         std::sort(candidates.begin(), candidates.begin() + used, stronger);
         int keep = 0;
@@ -131,6 +163,8 @@ struct fd_engine {
                 result.flags |= FD_OVERFLOW;
                 break;
             }
+            if (options.input_long == 96)
+                fuse(i);
             candidates[keep++] = candidates[i];
         }
         for (int i = 0; i < keep; ++i)
@@ -187,19 +221,50 @@ struct fd_engine {
         }
         const bool crowd = small >= 4;
         pass({0, 0, w, h}, crowd ? 480 : options.input_long, FD_GLOBAL);
-        // On the 96px close-up preset a medium face can fall below the
-        // detector's usable scale. Repeat the full scan on this same image
-        // if it is empty or if a person seen on the last frame disappeared.
+        // Give the full frame its normal detector pass on every call. For the
+        // close-up preset, spend extra work only on an empty scan, a missing
+        // track or evidence for an additional person outside the primary box.
         if (!crowd && options.input_long == 96) {
-            bool retry = !used;
-            for (int i = 0; video && !retry && i < tracker.count; ++i) {
-                const auto& track = tracker.active[i];
-                retry = !track.missed &&
-                        std::none_of(candidates.begin(), candidates.begin() + used,
-                                     [&](const fd_face& f) { return iou(track.face, f) > 0.2f; });
+            const auto end = candidates.begin() + used;
+            const auto primary = std::max_element(
+                candidates.begin(), end, [](const auto& a, const auto& b) { return a.score < b.score; });
+            const bool multiple = used > 1 && std::any_of(candidates.begin(), end, [&](const auto& f) {
+                                      return f.score >= options.score && iou(f, *primary) < .25f;
+                                  });
+            Rect region{};
+            CloseSearch::Hint hint = CloseSearch::none;
+            if (multiple || (used && options.max_faces == 1)) {
+                if (video)
+                    search.clear();
+            } else {
+                const fd_face* f = used ? &*primary : nullptr;
+                hint = video ? search.propose(im, f, region) : CloseSearch{}.propose(im, f, region);
             }
-            if (retry)
-                pass({0, 0, w, h}, 224, FD_REFINED);
+            // A tracked small face fills enough of a 64px crop for YuNet.
+            // Limit the number of extra crops even in a crowded image.
+            int crops = 0;
+            bool lost = false;
+            for (int i = 0; video && i < tracker.count; ++i) {
+                const auto& old = tracker.active[i];
+                if (old.missed || std::any_of(candidates.begin(), candidates.begin() + used,
+                                              [&](const fd_face& f) { return iou(old.face, f) > .2f; }))
+                    continue;
+                if (crops == 2 || std::max(old.face.width, old.face.height) >= .41f * std::min(w, h)) {
+                    lost = true;
+                    break;
+                }
+                pass(near_track(im, old.face), 64, FD_MOTION);
+                ++crops;
+            }
+            if (!crops && !lost && hint == CloseSearch::local) {
+                pass(region, 96, FD_MOTION);
+            }
+            const bool ambiguous = !crops && hint == CloseSearch::broad && primary != end &&
+                                   (swap ? primary->height : primary->width) < .55f * std::min(w, h);
+            if (lost || !used || ambiguous) {
+                const bool quiet = hint == CloseSearch::none && !lost;
+                pass({0, 0, w, h}, quiet ? 224 : 320, FD_REFINED);
+            }
         }
         if (!crowd && video && interval && options.input_long < 640) {
             const bool full = index % interval == 0;
@@ -273,7 +338,7 @@ struct fd_engine {
         times.nms_ms = elapsed(tick);
         tick = Clock::now();
         if (video) {
-            tracker.update(candidates.data(), found, options, ts, dt, out);
+            tracker.update(im, candidates.data(), found, options, ts, dt, out);
             prev = current;
             ++index;
             times.track_ms = elapsed(tick);
@@ -360,6 +425,7 @@ void fd_reset(fd_engine* e) {
     if (!e)
         return;
     e->tracker.count = 0;
+    e->search.clear();
     e->index = 0;
     e->cursor = 0;
     e->prev = {};

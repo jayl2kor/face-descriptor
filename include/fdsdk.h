@@ -39,7 +39,7 @@ enum fd_flags {
 enum fd_source { FD_GLOBAL = 0, FD_TILE = 1, FD_PREDICTED = 2, FD_REFINED = 3, FD_MOTION = 4 };
 
 typedef struct {
-    int32_t input_long; /* multiple of 32, 96..1280. 96 retries missing faces at 224 */
+    int32_t input_long; /* multiple of 32, 96..1280. 96 may add local or 224/320 passes */
     int32_t square;     /* pad to a square instead of the smallest stride grid */
     int32_t max_faces;
     int32_t tile_size;       /* original pixels, 0 disables supplementary scan */

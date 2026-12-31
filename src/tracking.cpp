@@ -41,10 +41,83 @@ float affinity(const fd_face& a, const fd_face& b) {
     }
     return overlap / (1.f + landmark_dist * 0.1f);
 }
+int spacing(const fd_image& im) {
+    return im.format < FD_BGRA ? 3 : im.format < FD_NV12 ? 4 : 1;
+}
 } // namespace
 
-void Tracker::update(fd_face* found, int n, const fd_options& opt, int64_t ts, float dt,
-                     fd_result& out) {
+void TrackPatch::capture(const fd_image& im, const fd_face& f) {
+    x = int(f.x + .5f * f.width);
+    y = int(f.y + .5f * f.height);
+    sx = int(.105f * f.width);
+    sy = int(.101f * f.height);
+    if (!sx || !sy || x < radius * sx || y < radius * sy || x + radius * sx >= im.width ||
+        y + radius * sy >= im.height) {
+        sx = 0;
+        return;
+    }
+    const auto stride = ptrdiff_t(im.strides[0]);
+    const int step = spacing(im);
+    const auto* base = im.planes[0] + y * stride + x * step + (step > 1);
+    for (int j = -radius; j <= radius; ++j) {
+        const auto* row = base + j * sy * stride;
+        for (int i = -radius; i <= radius; ++i)
+            values[j + radius][i + radius] = row[i * sx * step];
+    }
+}
+
+void TrackPatch::align(const fd_image& im, const fd_face& old, fd_face& f) const {
+    const float ox = old.x + .5f * old.width, oy = old.y + .5f * old.height;
+    const float cx = f.x + .5f * f.width, cy = f.y + .5f * f.height;
+    const int step = spacing(im);
+    const ptrdiff_t stride = im.strides[0];
+    // Start at most 12 pixels away, then halve the step down to one pixel.
+    const int scale = std::clamp(sx / 3, 1, 12);
+    const int px = x + int(std::round(cx - ox)), py = y + int(std::round(cy - oy));
+    // The geometric series of search steps is less than twice the
+    // initial step. Check all offsets before dereferencing image rows.
+    const int rx = radius * sx + scale * 3, ry = radius * sy + scale * 3;
+    if (!sx || px < rx || py < ry || px + rx >= im.width || py + ry >= im.height)
+        return;
+    constexpr int samples = (2 * radius + 1) * (2 * radius + 1);
+    int best = 1000 * samples, bx = px, by = py;
+    auto match = [&](int u, int v) {
+        const auto* base = im.planes[0] + v * stride + u * step + (step > 1);
+        int err = 0;
+        for (int j = -radius; j <= radius; ++j) {
+            const auto* row = base + j * sy * stride;
+            for (int i = -radius; i <= radius; ++i)
+                err += std::abs(int(values[j + radius][i + radius]) - row[i * sx * step]);
+        }
+        if (err < best) {
+            best = err;
+            bx = u;
+            by = v;
+        }
+    };
+    match(px, py);
+    for (int s = scale; s && best > 0; s /= 2) {
+        int u = bx, v = by;
+        for (int j = -s; j <= s; j += s)
+            for (int i = -s; i <= s; i += s)
+                if (i || j)
+                    match(u + i, v + j);
+    }
+    // Fade out the correction for rotation, expression or lighting changes.
+    const float a = std::clamp(1.07f - best * (1.f / (18 * samples)), 0.f, .96f);
+    const float dx = float(bx - x), dy = float(by - y);
+    f.x += a * (old.x + dx - f.x);
+    f.y += a * (old.y + dy - f.y);
+    f.width += a * (old.width - f.width);
+    f.height += a * (old.height - f.height);
+    for (int i = 0; i < 10; i += 2) {
+        f.points[i] += a * (old.points[i] + dx - f.points[i]);
+        f.points[i + 1] += a * (old.points[i + 1] + dy - f.points[i + 1]);
+    }
+}
+
+void Tracker::update(const fd_image& im, fd_face* found, int n, const fd_options& opt, int64_t ts,
+                     float dt, fd_result& out) {
     std::array<Track, FD_CAPACITY> next{};
     int used = 0;
     bool paired[FD_CAPACITY]{};
@@ -75,7 +148,9 @@ void Tracker::update(fd_face* found, int n, const fd_options& opt, int64_t ts, f
             track.vx = 0.45f * old.vx + 0.55f * dx / dt;
             track.vy = 0.45f * old.vy + 0.55f * dy / dt;
             // Smooth only small residuals so that a fast-moving mask does not lag.
-            if (best > 0.65f) {
+            if (opt.input_long == 96 && match < 2 && best > .52f && !old.missed && dt < .1f) {
+                patches[match].align(im, old.face, d);
+            } else if (best > 0.65f) {
                 move(d, old.vx * dt - dx, old.vy * dt - dy, 0.3f);
                 d.width += 0.2f * (old.face.width - d.width);
                 d.height += 0.2f * (old.face.height - d.height);
@@ -106,6 +181,9 @@ void Tracker::update(fd_face* found, int n, const fd_options& opt, int64_t ts, f
         next[used++] = p;
         out.flags |= FD_PREDICTION;
     }
+    if (opt.input_long == 96)
+        for (int i = 0; i < std::min(2, used); ++i)
+            patches[i].capture(im, next[i].face);
     count = used;
     out.available = count;
     out.count = std::min(count, opt.max_faces);
