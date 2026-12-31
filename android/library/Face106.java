@@ -16,6 +16,12 @@ public final class Face106 implements AutoCloseable {
     public static final int MAX_FACES = 10;
     public static final int POINTS = 106;
     public enum Yuv { NV12, NV21 }
+    public enum Model {
+        FAST_192("mesh-192.fd"), STANDARD_256("mesh.fd");
+
+        final String file;
+        Model(String file) { this.file = file; }
+    }
 
     /** Reuse one result per stream. Ignore slots at and after size(). */
     public static final class Result {
@@ -45,15 +51,21 @@ public final class Face106 implements AutoCloseable {
 
     /** Load once off the UI thread. Supported detector long edges are 224, 320 and 480. */
     public static Face106 open(Context context, int edge) throws IOException {
-        return new Face106(prepareModels(context), edge);
+        return open(context, edge, Model.STANDARD_256);
     }
 
-    static File prepareModels(Context context) throws IOException {
+    /** Choose the landmark model independently of the detector input size. */
+    public static Face106 open(Context context, int edge, Model model) throws IOException {
+        return new Face106(prepareModels(context, model), edge, model);
+    }
+
+    static File prepareModels(Context context, Model model) throws IOException {
+        if (model == null) throw new IllegalArgumentException("Missing landmark model");
         File dir = new File(context.getNoBackupFilesDir(), "fdsdk-106-v1");
         if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory())
             throw new IOException("Cannot prepare FDSDK models");
         copyAsset(context, "fdsdk/yunet.fd", new File(dir, "yunet.fd"));
-        copyAsset(context, "fdsdk/mesh.fd", new File(dir, "mesh.fd"));
+        copyAsset(context, "fdsdk/" + model.file, new File(dir, model.file));
         return dir;
     }
 
@@ -73,10 +85,15 @@ public final class Face106 implements AutoCloseable {
     }
 
     Face106(File models, int edge) throws IOException {
+        this(models, edge, Model.STANDARD_256);
+    }
+
+    Face106(File models, int edge, Model model) throws IOException {
+        if (model == null) throw new IllegalArgumentException("Missing landmark model");
         if (edge != 224 && edge != 320 && edge != 480)
             throw new IllegalArgumentException("Use 224, 320 or 480");
         handle = create(new File(models, "yunet.fd").getAbsolutePath(),
-                        new File(models, "mesh.fd").getAbsolutePath(), edge);
+                        new File(models, model.file).getAbsolutePath(), edge);
         if (handle == 0) throw new IOException("Cannot initialize FDSDK");
     }
 

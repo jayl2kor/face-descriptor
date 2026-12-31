@@ -18,10 +18,10 @@ final class Photo {
     final String summary;
     final RectF[] faces;
 
-    Photo(Context context, Uri uri, int edge) throws IOException {
+    Photo(Context context, Uri uri, int edge, Face106.Model model) throws IOException {
         Bitmap source = decode(context, uri);
         Face106.Result result = new Face106.Result();
-        try (Face106 sdk = Face106.open(context, edge)) {
+        try (Face106 sdk = Face106.open(context, edge, model)) {
             sdk.detect(source, result);
         }
         image = source.isMutable() ? source : source.copy(Bitmap.Config.ARGB_8888, true);

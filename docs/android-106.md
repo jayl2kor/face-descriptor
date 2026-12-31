@@ -8,14 +8,16 @@ Android 7.0 이상(API 24+)에서 64비트 ARM 앱을 지원하는 갤럭시용 
 | 동일 | 320 | 192×320 | 중간 크기 얼굴 |
 | 동일 | 480 | 288×480 | 작은 얼굴, 여러 명과 가림 |
 
-검출기의 가로·세로는 32의 배수다. 224에서는 9:16 영상을 126×224로 맞추고 좌우에 1픽셀씩 채운다. 가로 영상은 두 축을 바꾼다. 원본을 앱에서 먼저 축소할 필요가 없다. 106점은 **원본 영상**에서 각 얼굴을 256×256으로 잘라 매번 계산한다. 작은 얼굴이 누락될 수 있으므로 224에서는 실제 인원과 검출 수를 함께 확인한다.
+검출기의 가로·세로는 32의 배수다. 224에서는 9:16 영상을 126×224로 맞추고 좌우에 1픽셀씩 채운다. 가로 영상은 두 축을 바꾼다. 원본을 앱에서 먼저 축소할 필요가 없다. 106점은 **원본 영상**에서 각 얼굴을 선택한 모델 크기로 잘라 매번 계산한다. 작은 얼굴이 누락될 수 있으므로 224에서는 실제 인원과 검출 수를 함께 확인한다.
+
+**106점 모델은 검출 크기와 별도로 선택한다.** APK 기본값은 `106점 192px · 고속`이다. 같은 검출 크기에서 `106점 256px · 기존`을 선택하면 이전 랜드마크 모델로 비교할 수 있다. 모델을 바꾸면 일부 좌표와 얼굴 존재 판정이 달라진다. 고속 모델은 작은 얼굴을 확대할 때 첫 얼굴 존재 판정이 실패하면 여백을 줄여 같은 원본에서 한 번 더 계산한다. 이때 호출 시간이 늘어난다. 일부 장면에서는 기존 모델보다 점이 더 흔들렸다. 큰 얼굴 한 명을 먼저 비교하고 단체와 작은 얼굴도 따로 확인한다. [CPU 비교 결과와 품질 차이](https://github.com/jayl2kor/face-descriptor/blob/v0.1.0-android.3/docs/18-fast-106.md)
 
 ## 갤럭시에 테스트 앱 설치하기
 
-1. [GitHub 시험판](https://github.com/jayl2kor/face-descriptor/releases/tag/v0.1.0-android.2)에서 [fdsdk-galaxy-arm64.apk](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.2/fdsdk-galaxy-arm64.apk)를 받는다. 파일을 확인하려면 같은 페이지의 [SHA256SUMS.txt](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.2/SHA256SUMS.txt)와 내려받은 파일의 SHA-256을 대조한다.
+1. [GitHub 시험판](https://github.com/jayl2kor/face-descriptor/releases/tag/v0.1.0-android.3)에서 [fdsdk-galaxy-arm64.apk](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.3/fdsdk-galaxy-arm64.apk)를 받는다. 파일을 확인하려면 같은 페이지의 [SHA256SUMS.txt](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.3/SHA256SUMS.txt)와 내려받은 파일의 SHA-256을 대조한다.
 2. 갤럭시의 **내 파일 → 다운로드**에서 APK를 열고 설치한다. 테스트 인증서로 서명한 앱이다. 기기 또는 조직의 설치 정책을 따른다. 개발용 기기에 ADB가 이미 연결돼 있다면 아래 명령으로도 설치할 수 있다.
 3. **FDSDK 106**을 연다. 샘플에 얼굴 상자와 106점이 보이는지 확인한 뒤 **사진 선택**을 눌러 한 장을 분석한다. 사진을 누를 때마다 얼굴별 확대 화면과 전체 사진을 순서대로 보여 준다. 사진은 긴 변이 약 2,048px 이내가 되도록 축소해 읽으며, 앱에서 업로드하거나 파일로 저장하지 않는다. 작은 얼굴은 480px를 선택한 뒤 사진을 다시 열어 비교한다.
-4. **검출과 106점 성능 측정**에서 기본값인 720×1280, 224px, 600프레임·30fps로 시작한다. 화면을 유지하고 **호출 평균**, P95, 얼굴 위치, 106점, 전원 처리 수를 확인한다. 같은 영상의 320·480과 1080×1920 및 360×640도 비교한다. 3840×2160을 선택하면 기존 10명 시험을 실행한다. 프레임을 버리지 않으므로 600프레임에 20초 이상 걸릴 수 있다.
+4. **검출과 106점 성능 측정**에서 기본값인 720×1280, 검출 224px, 106점 192px, 600프레임·30fps로 시작한다. 화면을 유지하고 **호출 평균**, P95, 얼굴 위치, 106점, 전원 처리 수를 확인한다. 같은 영상의 320·480과 1080×1920 및 360×640도 비교한다. 3840×2160을 선택하면 기존 10명 시험을 실행한다. 프레임을 버리지 않으므로 600프레임에 20초 이상 걸릴 수 있다.
 5. **측정 JSON 공유**로 기기 모델명, Android API, 입력 조건과 시간·메모리 수치를 내보낸다. 사진이나 얼굴 좌표는 공유 내용에 들어가지 않는다.
 
 ```sh
@@ -28,7 +30,7 @@ adb shell am start -n org.fdsdk.galaxy/org.fdsdk.GalaxyActivity
 
 ## Kotlin과 Java 앱에 AAR 연결하기
 
-[fdsdk-android-arm64.aar](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.2/fdsdk-android-arm64.aar)를 앱 모듈의 `libs/`에 두고 `app/build.gradle.kts`에 추가한다. ARM64 라이브러리, JNI, 모델, 점 순서 CSV와 고지가 AAR에 들어 있다. 같은 모듈에 ZIP의 공유 라이브러리를 중복으로 넣지 않는다. [Android 라이브러리 연동 안내](https://developer.android.com/studio/projects/android-library)에서 로컬 AAR 사용법을 확인할 수 있다.
+[fdsdk-android-arm64.aar](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.3/fdsdk-android-arm64.aar)를 앱 모듈의 `libs/`에 두고 `app/build.gradle.kts`에 추가한다. ARM64 라이브러리, JNI, 모델, 점 순서 CSV와 고지가 AAR에 들어 있다. 같은 모듈에 ZIP의 공유 라이브러리를 중복으로 넣지 않는다. [Android 라이브러리 연동 안내](https://developer.android.com/studio/projects/android-library)에서 로컬 AAR 사용법을 확인할 수 있다.
 
 ```kotlin
 android {
@@ -42,7 +44,7 @@ dependencies {
 }
 ```
 
-한 스트림에 한 인스턴스를 만든다. 초기화와 추론은 UI 스레드 밖에서 실행하고 프레임마다 같은 결과 버퍼를 재사용한다. 예제의 `analyze`는 검출한 모든 얼굴에 106점이 있을 때 결과를 돌려준다.
+`Face106.open(context, 224)`는 호환성을 위해 기존 `Face106.Model.STANDARD_256`을 사용한다. 아래처럼 `Face106.Model.FAST_192`를 지정하면 고속 모델을 사용한다. 한 스트림에 한 인스턴스를 만든다. 초기화와 추론은 UI 스레드 밖에서 실행하고 프레임마다 같은 결과 버퍼를 재사용한다. 예제의 `analyze`는 검출한 모든 얼굴에 106점이 있을 때 결과를 돌려준다.
 
 ```kotlin
 import android.content.Context
@@ -51,7 +53,7 @@ import java.nio.ByteBuffer
 import org.fdsdk.Face106
 
 class FaceStream(context: Context) : Closeable {
-    private val sdk = Face106.open(context.applicationContext, 224)
+    private val sdk = Face106.open(context.applicationContext, 224, Face106.Model.FAST_192)
     private val result = Face106.Result()
 
     fun analyze(nv21: ByteBuffer, width: Int, height: Int, stride: Int,
@@ -75,10 +77,10 @@ class FaceStream(context: Context) : Closeable {
 
 ## 네이티브 ZIP으로 C와 C++에 연결하기
 
-[네이티브 ZIP](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.2/fdsdk-android-arm64-106.zip)을 풀고 아래 상대 경로를 사용한다. 모델 로드와 스레드 생성은 영상 처리 전에 한 번만 한다.
+[네이티브 ZIP](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.3/fdsdk-android-arm64-106.zip)을 풀고 아래 상대 경로를 사용한다. 모델 로드와 스레드 생성은 영상 처리 전에 한 번만 한다.
 
 - `lib/libfdsdk.so`와 `include/fdsdk.h`를 C/C++ 프로젝트에 연결한다. C ABI 2에서 `fd_mesh_create_for_engine`과 `fd_landmarks_batch`를 지원한다.
-- `share/fdsdk/yunet.fd`와 `share/fdsdk/mesh.fd`를 앱에서 읽을 수 있는 일반 파일로 준비한다. 모델 로더에는 실제 파일 경로를 넘긴다. 해당 디렉터리에 좌표 순서를 정의한 CSV와 모델 고지가 있다.
+- `share/fdsdk/yunet.fd`와 선택한 모델을 앱에서 읽을 수 있는 일반 파일로 준비한다. `share/fdsdk/mesh-192.fd`는 106점 전용이고 `share/fdsdk/mesh.fd`는 106·240·280점을 지원한다. `fd_mesh_input_size(mesh)`로 로드한 모델 크기를 확인한다. 모델 로더에는 실제 파일 경로를 넘긴다. 해당 디렉터리에 좌표 순서를 정의한 CSV와 모델 고지가 있다.
 - `fd_defaults(FD_FAST, &opts)` 다음에 `opts.input_long = 224; opts.hold_frames = 0;`을 설정한 뒤 `fd_create`로 스트림별 검출기를 만든다. `fd_mesh_create_for_engine(detector, mesh_path, 2, &mesh)`로 연결한다. 호출 스레드와 추가 스레드 하나가 가중치를 공유한다.
 - `fd_process`에 원본 센서 좌표계의 영상과 단조 증가하는 마이크로초 시각을 넣는다. NV12, NV21, I420 입력은 각 평면의 행 간격을 바이트로 지정한다. 카메라 평면의 픽셀 간격과 메모리 배열이 이 형식과 맞는지 먼저 확인한다. 어댑터에서 복사가 필요하면 그 비용까지 앱 예산에 포함한다.
 - `examples/filter106.cpp`를 참고해 검출된 얼굴을 한 번에 `fd_landmarks_batch`에 전달한다. 반환 순서는 얼굴 배열과 같다. `FD_OK`인 경우에도 각 `count`를 확인한다. 얼굴 신뢰도가 낮으면 0이 반환될 수 있다. 타임아웃, 미검출, 예측 상자, 상한 초과, 점 누락 시 예제는 필터에 결과를 넘기지 않는다. 동기 호출이 진행 중이면 10ms 시점에 강제로 멈출 수 없다.
@@ -90,13 +92,14 @@ ADB로 연결된 테스트 기기에서만 아래 명령을 실행한다. 압축
 ```sh
 adb shell mkdir -p /data/local/tmp/fdsdk106
 adb push bin lib share input*.nv12 bench-portrait.sh /data/local/tmp/fdsdk106/
-adb shell 'cd /data/local/tmp/fdsdk106 && chmod 755 bin/fd_live_bench && sh bench-portrait.sh 600 30' > portrait.jsonl
+adb shell 'cd /data/local/tmp/fdsdk106 && chmod 755 bin/fd_live_bench && sh bench-portrait.sh 600 30 192' > portrait-192.jsonl
+adb shell 'cd /data/local/tmp/fdsdk106 && sh bench-portrait.sh 600 30 256' > portrait-256.jsonl
 ```
 
-한 조건만 실행하거나 기존 4K 시험을 하려면 다음 명령을 사용한다.
+스크립트의 인자는 프레임 수, 목표 fps, 106점 모델 크기 순이다. 마지막 인자의 기본값은 192다. 최대 속도는 두 번째 인자를 0으로 지정한다. 출력 JSON의 `landmark_input`이 192 또는 256인지 확인한다. 한 조건만 실행하거나 기존 4K 시험을 하려면 다음 명령을 사용한다.
 
 ```sh
-adb shell 'cd /data/local/tmp/fdsdk106 && LD_LIBRARY_PATH=$PWD/lib ./bin/fd_live_bench share/fdsdk/yunet.fd share/fdsdk/mesh.fd input-720.nv12 720 1280 0 224 600 30 10 2 1 every'
+adb shell 'cd /data/local/tmp/fdsdk106 && LD_LIBRARY_PATH=$PWD/lib ./bin/fd_live_bench share/fdsdk/yunet.fd share/fdsdk/mesh-192.fd input-720.nv12 720 1280 0 224 600 30 10 2 1 every'
 adb shell 'cd /data/local/tmp/fdsdk106 && LD_LIBRARY_PATH=$PWD/lib ./bin/fd_live_bench share/fdsdk/yunet.fd share/fdsdk/mesh.fd input.nv12 3840 2160 0 320 300 30 10 2 10 every'
 ```
 

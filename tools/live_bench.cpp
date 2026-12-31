@@ -16,6 +16,7 @@
 #include <sched.h>
 // compare_speed.py can load an earlier ABI-2 library with LD_LIBRARY_PATH.
 #pragma weak fd_mesh_create_for_engine
+#pragma weak fd_mesh_input_size
 #endif
 
 namespace {
@@ -267,6 +268,13 @@ int fd_replay(int argc, const char* const* argv, FILE* output) {
                  workers, expected, first_call_ms, wall_over, over, complete, passed, slots - passed10,
                  setup_ms, wall_over10, over10, passed10);
     std::fprintf(output, ",\"process_every_frame\":%s", every ? "true" : "false");
+#if defined(__linux__) && !defined(__ANDROID__)
+    // Released ABI-2 libraries before the 192px model had only 256px.
+    const int mesh_side = fd_mesh_input_size ? fd_mesh_input_size(raw) : (raw ? 256 : 0);
+#else
+    const int mesh_side = fd_mesh_input_size(raw);
+#endif
+    std::fprintf(output, ",\"landmark_input\":%d", mesh_side);
 #if defined(__linux__) && !defined(__ANDROID__)
     std::fprintf(output, ",\"pinned_caller\":%d,\"pinned_worker\":%d", cores.caller, cores.worker);
 #endif

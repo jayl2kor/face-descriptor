@@ -48,7 +48,7 @@ public final class GalaxyActivity extends Activity {
     private static final int[] EDGES = {224, 320, 480};
     private static final int[] WIDTHS = {720, 1080, 360, 3840};
     private static final int[] FRAMES = {600, 300, 300, 3600};
-    private Spinner input, edge, duration;
+    private Spinner input, edge, landmark, duration;
     private ProgressBar progress;
     private String json;
     private boolean measuring, interrupted;
@@ -99,6 +99,7 @@ public final class GalaxyActivity extends Activity {
         input = spinner(bench, "720 × 1280 · 1명", "1080 × 1920 · 1명",
                 "360 × 640 · 1명", "3840 × 2160 · 10명");
         edge = spinner(bench, "검출 긴 변 224px", "검출 긴 변 320px", "검출 긴 변 480px");
+        landmark = spinner(bench, "106점 192px · 고속", "106점 256px · 기존");
         duration = spinner(bench, "600프레임 · 30fps · 20초+", "300프레임 · 최대 속도",
                 "300프레임 · 30fps · 10초+", "3,600프레임 · 30fps · 2분+");
         measure = button(row(bench), "측정 시작", true);
@@ -114,7 +115,7 @@ public final class GalaxyActivity extends Activity {
         share.setOnClickListener(v -> startActivity(Intent.createChooser(
                 new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, json),
                 "측정 JSON 공유")));
-        text(body, "검출 크기는 다음 사진과 측정부터 적용됩니다.\nSDK 메모리에는 입력 영상과 앱 화면이 포함되지 않습니다.", 13, MUTED, false);
+        text(body, "검출 크기와 106점 모델은 다음 사진과 측정부터 적용됩니다.\nSDK 메모리에는 입력 영상과 앱 화면이 포함되지 않습니다.", 13, MUTED, false);
         setContentView(scroll);
         showPhoto(null);
     }
@@ -127,14 +128,20 @@ public final class GalaxyActivity extends Activity {
 
     private int selectedEdge() { return EDGES[edge.getSelectedItemPosition()]; }
 
+    private Face106.Model selectedModel() {
+        return landmark.getSelectedItemPosition() == 0
+                ? Face106.Model.FAST_192 : Face106.Model.STANDARD_256;
+    }
+
     private void showPhoto(Uri uri) {
         int pixels = selectedEdge();
+        Face106.Model model = selectedModel();
         photo = null;
         previewHint.setVisibility(View.GONE);
         preview.setImageDrawable(null);
         photoInfo.setText("얼굴을 찾고 있습니다…");
         execute(photoInfo, () -> {
-            Photo detected = new Photo(this, uri, pixels);
+            Photo detected = new Photo(this, uri, pixels, model);
             return () -> {
                 photo = detected;
                 focus = uri == null && photo.faces.length > 0 ? 0 : -1;
@@ -167,6 +174,7 @@ public final class GalaxyActivity extends Activity {
 
     private void benchmark() {
         int pixels = selectedEdge();
+        Face106.Model model = selectedModel();
         int width = WIDTHS[input.getSelectedItemPosition()];
         int frames = FRAMES[duration.getSelectedItemPosition()];
         int fps = duration.getSelectedItemPosition() == 1 ? 0 : 30;
@@ -176,7 +184,7 @@ public final class GalaxyActivity extends Activity {
         report.setText(frames + "프레임을 처리 중입니다. 측정 중에는 이 화면을 유지해 주세요.");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         execute(report, () -> {
-            JSONObject result = replay(width, pixels, frames, fps);
+            JSONObject result = replay(width, pixels, frames, fps, model);
             String summary = summarize(result);
             return () -> {
                 if (interrupted) {
@@ -190,8 +198,9 @@ public final class GalaxyActivity extends Activity {
         });
     }
 
-    private JSONObject replay(int width, int pixels, int frames, int fps) throws IOException, JSONException {
-        File models = Face106.prepareModels(this);
+    private JSONObject replay(int width, int pixels, int frames, int fps, Face106.Model model)
+            throws IOException, JSONException {
+        File models = Face106.prepareModels(this, model);
         File raw = File.createTempFile("replay-", ".nv12", getCacheDir());
         File output = null;
         try {
@@ -203,7 +212,7 @@ public final class GalaxyActivity extends Activity {
                 while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
             }
             output = File.createTempFile("bench-", ".json", getCacheDir());
-            Replay.measure(models, raw, output, width, pixels, frames, fps);
+            Replay.measure(models, raw, output, width, pixels, frames, fps, model);
             try (BufferedReader reader = new BufferedReader(
                     new InputStreamReader(new FileInputStream(output), "UTF-8"))) {
                 String line = reader.readLine();
@@ -223,7 +232,7 @@ public final class GalaxyActivity extends Activity {
         int n = data.getInt("slots");
         return String.format(Locale.KOREA,
                 "%d × %d → %d × %d  ·  %s\n" +
-                "%s  ·  CPU %d스레드\n\n" +
+                "106점 %dpx  ·  %s  ·  CPU %d스레드\n\n" +
                 "호출 평균   %.2f ms  ·  P95   %.2f ms\n" +
                 "얼굴 위치 평균   %.2f ms\n" +
                 "106점 평균   %.2f ms  ·  P95   %.2f ms\n" +
@@ -234,7 +243,7 @@ public final class GalaxyActivity extends Activity {
                 "SDK 메모리   %,d B",
                 data.getInt("width"), data.getInt("height"), net.getInt(0), net.getInt(1),
                 data.getInt("fps_target") == 0 ? "최대 속도" : "30fps",
-                data.getString("backend"), data.getInt("workers"),
+                data.getInt("landmark_input"), data.getString("backend"), data.getInt("workers"),
                 wall.getDouble(0), wall.getDouble(2), data.getJSONArray("detect_ms").getDouble(0),
                 lm.getDouble(0), lm.getDouble(2), data.getDouble("first_call_ms"), wall.getDouble(4),
                 data.getInt("expected_faces"), data.getInt("all_106_frames"), n,
@@ -266,7 +275,7 @@ public final class GalaxyActivity extends Activity {
     }
 
     private void setBusy(boolean busy) {
-        for (View v : new View[]{sample, choose, measure, input, edge, duration, share}) v.setEnabled(!busy);
+        for (View v : new View[]{sample, choose, measure, input, edge, landmark, duration, share}) v.setEnabled(!busy);
         progress.setVisibility(busy && measuring ? View.VISIBLE : View.GONE);
         measure.setText(busy && measuring ? "측정 중…" : "측정 시작");
     }
