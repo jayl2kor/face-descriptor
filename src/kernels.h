@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cstddef>
+#include <type_traits>
 #if defined(__AVX2__) || defined(__SSE2__)
 #include <immintrin.h>
 #elif defined(__ARM_NEON) || defined(__ARM_NEON__)
@@ -97,46 +98,159 @@ constexpr const char* backend_name = "scalar";
 constexpr int lanes = sizeof(V) / sizeof(float);
 constexpr int groups = 16 / lanes;
 
-// Four spatial positions share each weight vector in L1. No im2col buffer.
-template <int I, int O, int P, bool residual>
-inline void project(const float* src, float* dst, const float* bias, const float* weights) {
+// 3x3 stride-two RGB convolution. The caller clips missing taps at padded
+// borders and moves the filter origin to the first valid row and column.
+template <int P, bool relu>
+inline void rgb_stride2(const float* pixels, int pitch, float* out, const float* b, const float* m,
+                        int rows, int taps) {
+    V sum[P][groups];
+    for (int p = 0; p < P; ++p)
+        for (int k = 0; k < groups; ++k)
+            sum[p][k] = loadv(b + k * lanes);
+    for (int dy = 0; dy < rows; ++dy) {
+        const float* s = pixels + dy * pitch;
+        for (int i = 0; i < taps; ++i) {
+            V w[groups];
+            for (int k = 0; k < groups; ++k)
+                w[k] = loadv(m + (dy * 9 + i) * 16 + k * lanes);
+            for (int p = 0; p < P; ++p) {
+                V v = dup(s[p * 6 + i]);
+                for (int k = 0; k < groups; ++k)
+                    sum[p][k] = madd(v, w[k], sum[p][k]);
+            }
+        }
+    }
+    for (int p = 0; p < P; ++p)
+        for (int k = 0; k < groups; ++k)
+            storev(out + p * 16 + k * lanes, relu ? vmax(sum[p][k], dup(0)) : sum[p][k]);
+}
+
+// Keep four input channels in one register on arm64. Each lane multiplies
+// one packed filter in the same order as the scalar-channel path.
+template <int I, int pitch, int P, int groups>
+inline void accumulate(const float* src, const float* weights, V (&sums)[P][groups]) {
+    constexpr int step = groups * lanes;
+#if defined(__aarch64__) && defined(__ARM_NEON)
+    static_assert(I % 4 == 0);
+    for (int i = 0; i < I; i += 4) {
+        V input[P];
+        for (int p = 0; p < P; ++p)
+            input[p] = loadv(src + p * pitch + i);
+        auto apply = [&](auto lane) {
+            for (int k = 0; k < groups; ++k) {
+                V filter = loadv(weights + (i + lane) * step + k * lanes);
+                for (int p = 0; p < P; ++p)
+                    sums[p][k] = vfmaq_laneq_f32(sums[p][k], filter, input[p], decltype(lane)::value);
+            }
+        };
+        apply(std::integral_constant<int, 0>{});
+        apply(std::integral_constant<int, 1>{});
+        apply(std::integral_constant<int, 2>{});
+        apply(std::integral_constant<int, 3>{});
+    }
+#else
+    for (int i = 0; i < I; ++i) {
+        V w[groups];
+        for (int k = 0; k < groups; ++k)
+            w[k] = loadv(weights + step * i + k * lanes);
+        for (int p = 0; p < P; ++p) {
+            V s = dup(src[p * pitch + i]);
+            for (int k = 0; k < groups; ++k)
+                sums[p][k] = madd(s, w[k], sums[p][k]);
+        }
+    }
+#endif
+}
+
+// Adjacent spatial positions share each weight vector in L1. No im2col buffer.
+template <int I, int O, int P, bool residual, bool activate>
+inline void project(const float* src, float* dst, const float* bias, const float* weights,
+                    const float* slopes) {
     constexpr int step = O == 8 ? 8 : 16;
     constexpr int groups = step / lanes;
     V sums[P][groups];
     for (int p = 0; p < P; ++p)
         for (int k = 0; k < groups; ++k)
             sums[p][k] = loadv(bias + k * lanes);
-    for (int i = 0; i < I; ++i) {
-        V w[groups];
-        for (int k = 0; k < groups; ++k)
-            w[k] = loadv(weights + step * i + k * lanes);
-        for (int p = 0; p < P; ++p) {
-            V s = dup(src[p * I + i]);
-            for (int k = 0; k < groups; ++k)
-                sums[p][k] = madd(s, w[k], sums[p][k]);
-        }
-    }
+    accumulate<I, I>(src, weights, sums);
     for (int p = 0; p < P; ++p)
         for (int k = 0; k < groups; ++k) {
             float* d = dst + p * O + k * lanes;
             if constexpr (residual)
                 sums[p][k] = madd(loadv(d), dup(1), sums[p][k]);
-            storev(d, sums[p][k]);
+            V value = sums[p][k];
+            if constexpr (activate)
+                value = madd(vmin(dup(0), value), loadv(slopes + k * lanes), vmax(dup(0), value));
+            storev(d, value);
         }
 }
 
-template <int I, int O, bool residual = false>
-void pointwise(const float* src, float* dst, size_t pixels, const float*& m) {
+template <int I, int O, bool residual = false, bool activate = false>
+void pointwise(const float* src, float* dst, int pixels, const float*& m) {
     constexpr int step = O == 8 ? 8 : 16;
     const float* b = m;
     m += O;
     for (int c = 0; c < O; c += step) {
-        size_t p = 0;
-        for (; p < (pixels & ~size_t(3)); p += 4)
-            project<I, O, 4, residual>(src + p * I, dst + p * O + c, b + c, m);
-        for (; p < pixels; ++p)
-            project<I, O, 1, residual>(src + p * I, dst + p * O + c, b + c, m);
+        const float* slopes = activate ? b + O + I * O + c : nullptr;
+        int p = 0;
+        if constexpr (O == 8 && lanes == 8)
+            for (; p + 12 <= pixels; p += 12)
+                project<I, O, 12, residual, activate>(src + p * I, dst + p * O + c, b + c, m, slopes);
+        if constexpr (O == 8 && lanes >= 4)
+            for (; p + 8 <= pixels; p += 8)
+                project<I, O, 8, residual, activate>(src + p * I, dst + p * O + c, b + c, m, slopes);
+        // Six positions x two AVX vectors use twelve accumulators. Leave
+        // the other four registers for broadcasts, weights and temporaries.
+        if constexpr (I >= 16 && O >= 16 && lanes == 8)
+            for (const auto end = pixels - pixels % 6; p < end; p += 6)
+                project<I, O, 6, residual, activate>(src + p * I, dst + p * O + c, b + c, m, slopes);
+        const int tail = (pixels - p) % 4;
+        for (; p < pixels - tail; p += 4)
+            project<I, O, 4, residual, activate>(src + p * I, dst + p * O + c, b + c, m, slopes);
+        for (int t = 0; t < tail; ++t)
+            project<I, O, 1, residual, activate>(src + (p + t) * I, dst + (p + t) * O + c, b + c, m,
+                                                 slopes);
         m += step * I;
+    }
+    if constexpr (activate)
+        m += O;
+}
+
+// Three rows have C zeros on both sides. Width is a multiple of four.
+template <int C, bool relu>
+inline void spatial_row(const float* const rows[3], float* dst, int w, const float* dw) {
+    for (int x = 0; x < w; x += 4)
+        for (int j = 0; j < C; j += lanes) {
+            V acc[4];
+            for (auto& sum : acc)
+                sum = loadv(dw + j);
+            for (int k = 0; k < 9; ++k) {
+                const V filter = loadv(dw + (k + 1) * C + j);
+                const float* p = rows[k / 3] + (x + k % 3) * C + j;
+                for (int t = 0; t < 4; ++t)
+                    acc[t] = madd(loadv(p + t * C), filter, acc[t]);
+            }
+            for (int t = 0; t < 4; ++t)
+                storev(dst + (x + t) * C + j, relu ? vmax(acc[t], dup(0)) : acc[t]);
+        }
+}
+
+// The producer fills each interior row before any overlapping output
+// is written. The same border handling serves projections and plain copies.
+template <int C, bool relu, class Fill>
+inline void stream_spatial(float* ring, float* dst, int w, int h, const float* dw, Fill fill) {
+    const int pitch = (w + 2) * C;
+    float* rows[] = {ring, ring + pitch, ring + 2 * pitch};
+    std::fill_n(ring, 3 * pitch, 0.f);
+    fill(0, rows[1] + C);
+    for (int y = 0; y < h; ++y) {
+        if (y + 1 < h)
+            fill(y + 1, rows[2] + C);
+        else
+            std::fill_n(rows[2] + C, w * C, 0.f);
+        spatial_row<C, relu>(rows, dst + y * w * C, w, dw);
+        std::swap(rows[0], rows[1]);
+        std::swap(rows[1], rows[2]);
     }
 }
 
@@ -147,6 +261,24 @@ template <int C, bool relu> void spatial(const float* src, float* dst, int w, in
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
             const float* center = src + (y * w + x) * C;
+            if (x > 0 && y > 0 && x + 4 < w && y + 1 < h) {
+                for (int c = 0; c < C; c += lanes) {
+                    V v[4];
+                    for (auto& a : v)
+                        a = loadv(bias + c);
+                    for (int k = 0; k < 9; ++k) {
+                        const float* p = center + ((k / 3 - 1) * w + k % 3 - 1) * C + c;
+                        V weight = loadv(kernel + k * C + c);
+                        for (int t = 0; t < 4; ++t)
+                            v[t] = madd(loadv(p + t * C), weight, v[t]);
+                    }
+                    for (int t = 0; t < 4; ++t)
+                        storev(dst + t * C + c, relu ? vmax(v[t], dup(0)) : v[t]);
+                }
+                x += 3;
+                dst += 4 * C;
+                continue;
+            }
             for (int c = 0; c < C; c += lanes) {
                 V v = loadv(bias + c);
                 if (x > 0 && y > 0 && x + 1 < w && y + 1 < h) {

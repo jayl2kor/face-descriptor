@@ -1,5 +1,6 @@
 #include "yunet.h"
 #include "model_io.h"
+#include "pipeline.h"
 
 #include "kernels.h"
 #include <algorithm>
@@ -12,27 +13,16 @@ namespace fd {
 using namespace kernels;
 namespace {
 void stem_row(const float* src, float* dst, int w, int y, const float* m) {
-    const float* bias = m;
-    const float* filter = m + 16;
-
-    for (int x = 0; x < w; x += 2) {
-        V sums[groups];
-        for (int k = 0; k < groups; ++k)
-            sums[k] = loadv(bias + k * lanes);
-        for (int dy = (y == 0); dy < 3; ++dy) {
-            const int left = (x == 0);
-            const float* row = src + ((y + dy - 1) * w + x - 1 + left) * 3;
-            const float* wt = filter + (3 * dy + left) * 3 * 16;
-            for (int i = 0; i < (3 - left) * 3; ++i) {
-                V s = dup(row[i]);
-                for (int k = 0; k < groups; ++k)
-                    sums[k] = madd(s, loadv(wt + 16 * i + k * lanes), sums[k]);
-            }
-        }
-        for (int k = 0; k < groups; ++k)
-            storev(dst + k * lanes, vmax(sums[k], dup(0)));
-        dst += 16;
-    }
+    const int top = (y == 0);
+    const float* row = src + (y - 1 + top) * w * 3;
+    const float* filter = m + 16 + top * 9 * 16;
+    rgb_stride2<1, true>(row, w * 3, dst, m, filter + 3 * 16, 3 - top, 6);
+    int x = 2;
+    dst += 16;
+    for (; x + 8 <= w; x += 8, dst += 4 * 16)
+        rgb_stride2<4, true>(row + (x - 1) * 3, w * 3, dst, m, filter, 3 - top, 9);
+    for (; x < w; x += 2, dst += 16)
+        rgb_stride2<1, true>(row + (x - 1) * 3, w * 3, dst, m, filter, 3 - top, 9);
 }
 
 // Four padded rows suffice for a pair of adjacent depthwise rows. Pool directly
@@ -70,8 +60,26 @@ void pooled_block(float* dst, float* ring, int w, int h, const float* dw, Fill f
     }
 }
 
-size_t arena_size(int w, int h) {
-    return size_t(w) * h * 5 + 4 * (w / 4 + 2) * 64;
+size_t arena_size(int w, int h, bool split) {
+    const size_t n = size_t(w) * h;
+    // With a split input, the RGB row crossing the seam and the stem
+    // scratch both fit in the later, wider pooling ring. The last levels
+    // need 1 + 1/4 + 1/16 planes plus one temporary plane.
+    const size_t pooled = 2 * n + 4 * (w / 4 + 2) * 64;
+    const size_t stem = 3 * n + (4 * (w / 2 + 2) + w / 2) * 16;
+    return std::max(pooled, split ? 2 * n + n / 4 + n / 16 : stem);
+}
+
+// Read through y+1 before writing y. For 16 -> 32 the input starts
+// one 16-channel plane above the output, so writes never catch unread rows.
+template <int I, int O>
+void stream_block(const float* src, float* dst, float* ring, int w, int h, const float*& m) {
+    const float* dw = m + (I + 1) * O;
+    stream_spatial<O, true>(ring, dst, w, h, dw, [&](int y, float* row) {
+        const float* p = m;
+        pointwise<I, O>(src + y * w * I, row, w, p);
+    });
+    m = dw + 10 * O;
 }
 
 template <int I, int O> void block(float* data, float* temp, int w, int h, const float*& m) {
@@ -136,38 +144,53 @@ bool YuNet::load(const char* path) {
            });
 }
 
-float* YuNet::prepare(int w, int h) {
-    const size_t needed = arena_size(w, h);
-    if (capacity_ < needed) {
-        arena_.reset();
-        capacity_ = 0;
-        arena_.reset(new float[needed]);
-        capacity_ = needed;
-    }
-    return arena_.get();
+float* YuNet::prepare(int w, int h, bool split) {
+    arena_->reserve(arena_size(w, h, split));
+    return arena_->begin();
 }
 
-Heads YuNet::forward(int w, int h) {
-    assert(w % 32 == 0 && h % 32 == 0 && arena_size(w, h) <= capacity_);
+std::shared_ptr<Arena> YuNet::share(int edge, size_t minimum) {
+    if (arena_.use_count() != 1)
+        return {};
+    // Reserve for both orientations of a 16:9 sensor on the first call.
+    const int short_edge = ((edge * 9 + 15) / 16 + 31) & ~31;
+    arena_->reserve(std::max(minimum, arena_size(edge, short_edge, split_input(edge, short_edge))));
+    return arena_;
+}
+
+Heads YuNet::forward(int w, int h, RemainingRows* remaining) {
+    assert(w % 32 == 0 && h % 32 == 0 && arena_size(w, h, remaining != nullptr) <= arena_->capacity);
     const float* m = model_.get();
     const int n = w * h;
-    float* a = arena_.get();
-    float* b = a + 3 * n;
-    float* ring = b + 2 * n;
+    float* a = arena_->begin();
+    float* b = a + n + n / 4 + n / 16;
+    float* ring = a + (remaining ? 2 * n + 3 * w : 3 * n);
+    float* line = ring + 4 * (w / 2 + 2) * 16;
     const float* stem = m;
     m += 16 * 28;
-    pooled_block<16>(b, ring, w / 2, h / 2, m + 17 * 16, [&](int y, float* row) {
-        stem_row(a, b + n, w, 2 * y, stem);
+    pooled_block<16>(a, ring, w / 2, h / 2, m + 17 * 16, [&](int y, float* row) {
+        if (remaining && y >= h / 4) {
+            // The first pooled half occupies n/2 floats. Keep the last RGB
+            // row for the first 3x3 window that straddles the two halves.
+            float* lower = a + n / 2;
+            if (y == h / 4) {
+                std::copy_n(a + (h / 2 - 1) * 3 * w, 3 * w, lower);
+                remaining->load(lower + 3 * w);
+            }
+            stem_row(lower, line, w, 2 * y - h / 2 + 1, stem);
+        } else
+            stem_row(a, line, w, 2 * y, stem);
         const float* p = m;
-        pointwise<16, 16>(b + n, row, w / 2, p);
+        pointwise<16, 16>(line, row, w / 2, p);
     });
     m += (17 + 10) * 16;
-    block<16, 16>(b, a, w / 4, h / 4, m);
-    block<16, 32>(b, a, w / 4, h / 4, m);
-    block<32, 32>(b, a, w / 4, h / 4, m);
+    ring = a + 2 * n;
+    stream_block<16, 16>(a, a + n, ring, w / 4, h / 4, m);
+    stream_block<16, 32>(a + n, a, ring, w / 4, h / 4, m);
+    stream_block<32, 32>(a, a, ring, w / 4, h / 4, m);
     pooled_block<64>(a, ring, w / 4, h / 4, m + 33 * 64, [&](int y, float* row) {
         const float* p = m;
-        pointwise<32, 64>(b + y * (w / 4) * 32, row, w / 4, p);
+        pointwise<32, 64>(a + y * (w / 4) * 32, row, w / 4, p);
     });
     m += (33 + 10) * 64;
     float* levels[] = {a, a + n, a + n + n / 4};

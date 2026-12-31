@@ -6,6 +6,7 @@
 #include <cmath>
 
 namespace fd {
+std::shared_ptr<Arena> share_arena(fd_engine* engine, size_t minimum);
 struct Rect {
     int x, y, w, h;
 };
@@ -13,6 +14,16 @@ struct Transform {
     Rect roi;
     int width, height, left, top, scaled_w, scaled_h;
     static Transform make(Rect roi, int edge, bool square);
+    // A partial output window retains the full resize scale and origin.
+    int first_row() const { return std::max(0, -top); }
+    int end_row() const { return std::min(scaled_h, height - top); }
+};
+
+struct RemainingRows {
+    const fd_image& image;
+    Transform window;
+    double elapsed_ms = 0;
+    void load(float* dst);
 };
 
 void sample_pixel(const fd_image& im, int x, int y, float* out);

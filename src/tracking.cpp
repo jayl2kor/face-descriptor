@@ -12,12 +12,22 @@ float iou(const fd_face& a, const fd_face& b) {
 }
 
 namespace {
-void move(fd_face& f, float dx, float dy) {
-    f.x += dx;
-    f.y += dy;
+void move(fd_face& f, float dx, float dy, float scale) {
+    // Keep the scaled translation rounded identically for the box and all
+    // five keypoints, independent of whether the compiler inlines this call.
+    auto shift = [scale](float x, float delta) {
+#if defined(__FMA__)
+        return std::fma(delta, scale, x);
+#else
+        const float step = delta * scale;
+        return x + step;
+#endif
+    };
+    f.x = shift(f.x, dx);
+    f.y = shift(f.y, dy);
     for (int k = 0; k < 10; k += 2) {
-        f.points[k] += dx;
-        f.points[k + 1] += dy;
+        f.points[k] = shift(f.points[k], dx);
+        f.points[k + 1] = shift(f.points[k + 1], dy);
     }
 }
 float affinity(const fd_face& a, const fd_face& b) {
@@ -47,7 +57,7 @@ void Tracker::update(fd_face* found, int n, const fd_options& opt, int64_t ts, f
             if (paired[i])
                 continue;
             fd_face p = active[i].face;
-            move(p, active[i].vx * dt, active[i].vy * dt);
+            move(p, active[i].vx, active[i].vy, dt);
             const float score = affinity(p, d);
             if (score > best) {
                 best = score;
@@ -66,7 +76,7 @@ void Tracker::update(fd_face* found, int n, const fd_options& opt, int64_t ts, f
             track.vy = 0.45f * old.vy + 0.55f * dy / dt;
             // Smooth only small residuals so that a fast-moving mask does not lag.
             if (best > 0.65f) {
-                move(d, 0.3f * (old.vx * dt - dx), 0.3f * (old.vy * dt - dy));
+                move(d, old.vx * dt - dx, old.vy * dt - dy, 0.3f);
                 d.width += 0.2f * (old.face.width - d.width);
                 d.height += 0.2f * (old.face.height - d.height);
             }
@@ -84,7 +94,7 @@ void Tracker::update(fd_face* found, int n, const fd_options& opt, int64_t ts, f
             continue;
         p.missed++;
         auto& f = p.face;
-        move(f, p.vx * dt, p.vy * dt);
+        move(f, p.vx, p.vy, dt);
         if (f.x + f.width <= 0 || f.y + f.height <= 0 || f.x >= out.width || f.y >= out.height)
             continue;
         if (used >= FD_CAPACITY) {

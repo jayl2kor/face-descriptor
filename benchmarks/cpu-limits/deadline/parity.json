@@ -1,0 +1,37 @@
+{
+  "frames": 4,
+  "observations": 40,
+  "points": 4240,
+  "before": "321cf2e0cae631333672a72ee4180acbebb880d5fa50800319927fb5770a6132",
+  "after": "a7c81fe9c341596411239196031513fc7f41be87951f73dedf4cbbb26cd31abe",
+  "comparisons": [
+    {
+      "workers": 1,
+      "detection_max_abs": 0.0,
+      "landmarks_max_abs_px": 0.0,
+      "presence_max_abs": 0.0,
+      "angles_max_abs_deg": 0.0
+    },
+    {
+      "workers": 2,
+      "detection_max_abs": 0.0,
+      "landmarks_max_abs_px": 0.0,
+      "presence_max_abs": 0.0,
+      "angles_max_abs_deg": 0.0
+    },
+    {
+      "workers": 4,
+      "detection_max_abs": 0.0,
+      "landmarks_max_abs_px": 0.0,
+      "presence_max_abs": 0.0,
+      "angles_max_abs_deg": 0.0
+    },
+    {
+      "workers": 5,
+      "detection_max_abs": 0.0,
+      "landmarks_max_abs_px": 0.0,
+      "presence_max_abs": 0.0,
+      "angles_max_abs_deg": 0.0
+    }
+  ]
+}

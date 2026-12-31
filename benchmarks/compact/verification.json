@@ -1,0 +1,83 @@
+{
+  "sha256": {
+    "fdsdk-android-arm64-106.zip": "637548f2d83a22ba17e05e7bd2f4e22464f19458fdc43bb92d73dff0ed1fe307",
+    "fdsdk-ios-arm64-106.zip": "6fbab3b211642ae0ed56de6636bfc0493dd1b91210b87464d89cc05fd8e54e49",
+    "models/yunet.fd": "65345452f941a58ca4ded430f9e63a650e38826b6747de3c2d6063a0f069cc33",
+    "models/mesh.fd": "f8cde914deb5788dfeec3bc0660c23e2c3dcdcfe2852a9d1135b2726d5add7b8",
+    "dist/android/lib/libfdsdk.so": "5e9128a20149fb6604d44938c6ebe39fa8c4927da92d6976169658f525c9b3b3",
+    "dist/android/bin/fd_live_bench": "641c81026e99691305c86722e2015770a31e92c2bdf9acb250e0e2b25ce43cb2",
+    "build-clang/libfdsdk.so": "c0a586f07c19b85c6037167ac4ec8c95965a8e0c008002051def3751e04f5ca1",
+    "build/fd_live_bench": "68ce0bbe25dc2f4a58aa23d536be563dcd61d3cc7feaef29fa629dff2364e23a"
+  },
+  "unit_tests": {
+    "ctest_passed_per_build": 2,
+    "ctest_builds": [
+      "build",
+      "build-clang",
+      "build-portable",
+      "build-static",
+      "build-asan"
+    ],
+    "pytest_passed_per_build": 35,
+    "pytest_builds": [
+      "build-clang",
+      "build",
+      "build-portable"
+    ]
+  },
+  "replay_groups": {
+    "chosen": {
+      "total_slots": 4800,
+      "full_frames": 4800,
+      "skipped": 0
+    },
+    "repeat": {
+      "total_slots": 1200,
+      "full_frames": 1200,
+      "skipped": 0
+    },
+    "default": {
+      "total_slots": 1200,
+      "full_frames": 1200,
+      "skipped": 0
+    },
+    "same-cores": {
+      "total_slots": 1200,
+      "full_frames": 1200,
+      "skipped": 0
+    },
+    "before-chosen": {
+      "total_slots": 1200,
+      "full_frames": 1200,
+      "skipped": 0
+    },
+    "before": {
+      "total_slots": 1200,
+      "full_frames": 1200,
+      "skipped": 0
+    }
+  },
+  "android": {
+    "target": "arm64-v8a Android 24, NDK r28c",
+    "execution": "QEMU user mode, not a device timing test",
+    "native_passed": true,
+    "pixels_passed": true,
+    "paired_bytes": 3462204,
+    "formats": [
+      "NV12",
+      "NV21"
+    ],
+    "faces_per_format": 10,
+    "old_and_new_equal": true,
+    "output_sha256_320": "074c425a431b19d96daa5590ea0bad0d7bbf6b6e9c8d8f250aa51b1f0e347c83",
+    "output_sha256_480": "d38feac52e28cadcd3c00d571de5afc755de3b2dfd36f47f709a86450ed2f16d",
+    "a10_tuned_android_sha256_320": "074c425a431b19d96daa5590ea0bad0d7bbf6b6e9c8d8f250aa51b1f0e347c83"
+  },
+  "ios": {
+    "source_archive_checked": true,
+    "common_linux_replay_frames": 2,
+    "xcode_build_verified": false,
+    "device_verified": false
+  },
+  "max_sampled_linux_rss_delta": 3887104
+}

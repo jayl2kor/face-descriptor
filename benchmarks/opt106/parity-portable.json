@@ -1,0 +1,433 @@
+{
+  "reference": "43e9c090776776cba8da5e6ed639e165974c2bf024ad9f8fb321f89dbdc5b76d",
+  "candidate": "5d6812dd018e31e1262e4d109696a0c6d8281672fcb4d16b1066e8f9abfadb7d",
+  "scenes": {
+    "4k": {
+      "frames": 4,
+      "observations": 40,
+      "landmarks": 4240,
+      "absent": 0,
+      "gt": 40,
+      "matched": 40
+    },
+    "rotate-0-bgr": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-0-rgb": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-0-bgra": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-0-rgba": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-0-nv12": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-0-nv21": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-0-i420": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-90-bgr": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-90-rgb": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-90-bgra": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-90-rgba": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-90-nv12": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-90-nv21": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-90-i420": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-180-bgr": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-180-rgb": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-180-bgra": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-180-rgba": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-180-nv12": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-180-nv21": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-180-i420": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-270-bgr": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-270-rgb": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-270-bgra": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-270-rgba": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-270-nv12": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-270-nv21": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "rotate-270-i420": {
+      "frames": 1,
+      "observations": 5,
+      "landmarks": 530,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group0-bgr": {
+      "frames": 1,
+      "observations": 8,
+      "landmarks": 848,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group0-rgb": {
+      "frames": 1,
+      "observations": 8,
+      "landmarks": 848,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group0-bgra": {
+      "frames": 1,
+      "observations": 8,
+      "landmarks": 848,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group0-rgba": {
+      "frames": 1,
+      "observations": 8,
+      "landmarks": 848,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group0-nv12": {
+      "frames": 1,
+      "observations": 8,
+      "landmarks": 848,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group0-nv21": {
+      "frames": 1,
+      "observations": 8,
+      "landmarks": 848,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group0-i420": {
+      "frames": 1,
+      "observations": 8,
+      "landmarks": 848,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group1-bgr": {
+      "frames": 1,
+      "observations": 8,
+      "landmarks": 848,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group1-rgb": {
+      "frames": 1,
+      "observations": 8,
+      "landmarks": 848,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group1-bgra": {
+      "frames": 1,
+      "observations": 8,
+      "landmarks": 848,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group1-rgba": {
+      "frames": 1,
+      "observations": 8,
+      "landmarks": 848,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group1-nv12": {
+      "frames": 1,
+      "observations": 8,
+      "landmarks": 848,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group1-nv21": {
+      "frames": 1,
+      "observations": 8,
+      "landmarks": 848,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group1-i420": {
+      "frames": 1,
+      "observations": 8,
+      "landmarks": 848,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group2-bgr": {
+      "frames": 1,
+      "observations": 12,
+      "landmarks": 1272,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group2-rgb": {
+      "frames": 1,
+      "observations": 12,
+      "landmarks": 1272,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group2-bgra": {
+      "frames": 1,
+      "observations": 12,
+      "landmarks": 1272,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group2-rgba": {
+      "frames": 1,
+      "observations": 12,
+      "landmarks": 1272,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group2-nv12": {
+      "frames": 1,
+      "observations": 12,
+      "landmarks": 1272,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group2-nv21": {
+      "frames": 1,
+      "observations": 12,
+      "landmarks": 1272,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "group2-i420": {
+      "frames": 1,
+      "observations": 12,
+      "landmarks": 1272,
+      "absent": 0,
+      "gt": 0,
+      "matched": 0
+    },
+    "small-320": {
+      "frames": 48,
+      "observations": 454,
+      "landmarks": 32436,
+      "absent": 148,
+      "gt": 576,
+      "matched": 401
+    },
+    "small-480": {
+      "frames": 48,
+      "observations": 576,
+      "landmarks": 60950,
+      "absent": 1,
+      "gt": 576,
+      "matched": 575
+    }
+  },
+  "totals": {
+    "frames": 149,
+    "observations": 1406,
+    "landmarks": 133242,
+    "absent": 149,
+    "gt": 1192,
+    "matched": 1016
+  },
+  "detections_equal": true,
+  "landmarks_equal": true,
+  "pose_equal": true
+}

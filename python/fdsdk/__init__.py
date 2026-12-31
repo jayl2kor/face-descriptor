@@ -289,8 +289,15 @@ class Landmarks(C.Structure):
 
 
 class Mesh:
-    def __init__(self, model=ROOT / "models/mesh.fd"):
-        self._lib = native()
+    def __init__(self, model=ROOT / "models/mesh.fd", *, workers=1, detector=None):
+        """With detector, share scratch and serialize calls across both handles."""
+        if not isinstance(workers, int) or not 1 <= workers <= 64:
+            raise ValueError("Choose between 1 and 64 workers")
+        if detector is not None and (
+            not isinstance(detector, Detector) or not detector._ptr
+        ):
+            raise ValueError("Pair with an open Detector")
+        self._lib = detector._lib if detector is not None else native()
         self._ptr = PTR()
         self._lib.fd_mesh_create.argtypes = [C.c_char_p, C.POINTER(PTR)]
         self._lib.fd_mesh_destroy.argtypes = [PTR]
@@ -304,7 +311,25 @@ class Mesh:
             Int32,
             C.POINTER(Landmarks),
         ]
-        if self._lib.fd_mesh_create(os.fsencode(model), C.byref(self._ptr)):
+        if detector is not None:
+            if not hasattr(self._lib, "fd_mesh_create_for_engine"):
+                raise RuntimeError("Rebuild FDSDK with shared workspace support")
+            create = self._lib.fd_mesh_create_for_engine
+            create.argtypes = [PTR, C.c_char_p, Int32, C.POINTER(PTR)]
+            status = create(
+                detector._ptr, os.fsencode(model), workers, C.byref(self._ptr)
+            )
+            if status == 1:
+                raise ValueError("Detector already paired with another mesh")
+        elif workers == 1:
+            status = self._lib.fd_mesh_create(os.fsencode(model), C.byref(self._ptr))
+        else:
+            if not hasattr(self._lib, "fd_mesh_create_workers"):
+                raise RuntimeError("Rebuild FDSDK with parallel landmark support")
+            create = self._lib.fd_mesh_create_workers
+            create.argtypes = [C.c_char_p, Int32, C.POINTER(PTR)]
+            status = create(os.fsencode(model), workers, C.byref(self._ptr))
+        if status:
             raise ValueError(f"Cannot load face mesh at {model}")
 
     def close(self):
@@ -335,3 +360,27 @@ class Mesh:
         ):
             raise ValueError("Invalid face or image")
         return out
+
+    def predict_batch(self, frame, faces, count=106, fmt="bgr", rotation=0):
+        """One result per observed face in input order. Check each result's count."""
+        faces = list(faces)
+        if len(faces) > 64 or count not in (106, 240, 280):
+            raise ValueError("Use up to 64 faces and 106, 240 or 280 points")
+        if not hasattr(self._lib, "fd_landmarks_batch"):
+            raise RuntimeError("Rebuild FDSDK with batch landmark support")
+        batch = self._lib.fd_landmarks_batch
+        batch.argtypes = [
+            PTR,
+            C.POINTER(Image),
+            C.POINTER(Face),
+            Int32,
+            Int32,
+            C.POINTER(Landmarks),
+        ]
+        view = image_view(frame, fmt, rotation)
+        n = len(faces)
+        observations = (Face * n)(*faces)
+        out = (Landmarks * n)()
+        if batch(self._ptr, C.byref(view), observations, n, count, out):
+            raise ValueError("Expected valid, observed faces from the input image")
+        return list(out)

@@ -24,10 +24,10 @@ MODELS = [ROOT / "models/yunet.fd", ROOT / "models/mesh.fd"]
 SHIFTS = [-12, 0, 12, 0]
 
 
-def make_stream(path):
+def make_stream(path, faces=10):
     with path.open("wb") as stream:
         for dx in SHIFTS:
-            img, _ = board(3840, 2160, 10, shift=(dx, 0))
+            img, _ = board(3840, 2160, faces, shift=(dx, 0))
             convert(img, "nv12").tofile(stream)
 
 
@@ -91,6 +91,8 @@ def run(image, label, cpu, pct, profile, edge, mesh, slots, fps):
             str(slots),
             str(fps),
             str(mesh),
+            "1",
+            str(mesh if mesh == 10 else 0),
         ]
         with subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True) as proc:
             actual = None
@@ -138,6 +140,11 @@ def main():
     parser.add_argument("--slots", type=int, default=300)
     parser.add_argument("--out", type=Path, default=ROOT / "runs/cpu")
     parser.add_argument("--save-input", type=Path)
+    parser.add_argument(
+        "--all-106",
+        action="store_true",
+        help="Only measure all 10 faces with a 10 ms deadline at 30 fps on one E-core",
+    )
     args = parser.parse_args()
     if (
         not {args.performance, args.efficiency} <= os.sched_getaffinity(0)
@@ -161,7 +168,14 @@ def main():
     for dense in [1, 10]:
         for label, cpu in [("P1", args.performance), ("E1", args.efficiency)]:
             cases.append((label, cpu, 100, "fast", 320, dense, args.slots, 30))
+    if args.all_106:
+        cases = [
+            ("E1", args.efficiency, pct, "fast", 320, 10, args.slots, 30)
+            for pct in [100, 50, 25]
+        ]
     fields = "cpu last_cpu cpu_limit_pct profile fps_target requested_mesh_faces processed skipped late fps cpu_one_core_pct count_min count_max mesh_calls mesh_ok extra_pass_frames".split()
+    if args.all_106:
+        fields += "all_106_frames wall_over_5ms arrival_over_5ms all_106_within_5ms wall_over_10ms arrival_over_10ms all_106_within_10ms failed_slots".split()
     times = ["detect", "landmarks", "wall", "arrival"]
     with tempfile.TemporaryDirectory() as tmp:
         raw = Path(tmp) / "input.nv12"

@@ -1,0 +1,59 @@
+{
+  "measured": "2026-12-30",
+  "cpu": "Intel Core i9-14900KF",
+  "host": "Linux-5.15.0-139-generic-x86_64-with-glibc2.29",
+  "governor": "powersave",
+  "test_builds": {
+    "ctest": {
+      "AVX2+FMA": [
+        "native",
+        "pixels"
+      ],
+      "SSE2": [
+        "native",
+        "pixels"
+      ],
+      "ASAN+UBSAN": [
+        "native",
+        "pixels"
+      ],
+      "static": [
+        "native",
+        "pixels"
+      ]
+    },
+    "pytest": {
+      "AVX2+FMA": "30/30",
+      "SSE2": "30/30"
+    }
+  },
+  "android": {
+    "platform": "arm64-v8a, API 24, NDK r28c, NEON",
+    "device_timing_available": false,
+    "environment": "QEMU user mode, Android API 24 Bionic and linker64",
+    "native": "pass",
+    "pixels": "pass",
+    "linker_warning": "unsupported flags DT_FLAGS_1=0x8000001",
+    "before_sha256": "58d445a0789c380e1a1fc96855e21fa88ae0ca692d02d322ed7dbdb337e3a79f",
+    "after_sha256": "c11794e0c86b969dead016e9101c10f5a64d0760aacddd00ee49def3d930ed55",
+    "archive_sha256": "ccd1ab687cfc0c9c36915af1aebab4b9b9d86c1078c5dad9b91668b363cde72f",
+    "archive_content_verified": true,
+    "comparison": {
+      "formats": [
+        "NV12",
+        "NV21"
+      ],
+      "size": [
+        3840,
+        2160
+      ],
+      "workers": 2,
+      "faces": 20,
+      "landmark_pairs": 2120,
+      "output": "track ID, xywh, score, five anchors, 106 landmarks, presence, yaw, pitch and roll as hexadecimal floats",
+      "equal": true,
+      "before_sha256": "074c425a431b19d96daa5590ea0bad0d7bbf6b6e9c8d8f250aa51b1f0e347c83",
+      "after_sha256": "074c425a431b19d96daa5590ea0bad0d7bbf6b6e9c8d8f250aa51b1f0e347c83"
+    }
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "matrix": {
+    "before": {
+      "cases": 14,
+      "frames": 4200
+    },
+    "after": {
+      "cases": 41,
+      "frames": 15600
+    }
+  },
+  "strict_deadline_gate_rejected_late_run": true,
+  "device_tested": false,
+  "host": {
+    "tests": {
+      "AVX2+FMA": 33,
+      "SSE2": 33
+    },
+    "ctest_passed": [
+      "build",
+      "build-portable",
+      "build-static",
+      "build-asan"
+    ],
+    "ctest_cases": [
+      "native",
+      "pixels"
+    ],
+    "preview_points": 1060,
+    "interactive_zoom_checked": true
+  },
+  "android": {
+    "abi": "arm64-v8a",
+    "api": 24,
+    "ndk": "r28c",
+    "native_and_pixel_tests": true,
+    "execution": "Android Bionic under QEMU, correctness only",
+    "linker_warning": "unsupported flags DT_FLAGS_1=0x8000001",
+    "lib": "2119736fa34fb911c6f76f4503d5467f37c6ba15bf968a4f0220db002dc033b7",
+    "system_dependencies": [
+      "libc.so",
+      "libm.so",
+      "libdl.so"
+    ],
+    "replay": {
+      "backend": "NEON",
+      "processed": 2,
+      "workers": 2,
+      "process_every_frame": true,
+      "all_106_frames": 2,
+      "mesh_ok": 20,
+      "budget_ms": 10,
+      "mesh_bytes": 5641576,
+      "engine_bytes": 1695504
+    },
+    "parity": {
+      "images": [
+        "NV12",
+        "NV21"
+      ],
+      "faces": 20,
+      "points": 2120,
+      "reference_dump_sha256": "074c425a431b19d96daa5590ea0bad0d7bbf6b6e9c8d8f250aa51b1f0e347c83",
+      "ndk_dump_sha256": "074c425a431b19d96daa5590ea0bad0d7bbf6b6e9c8d8f250aa51b1f0e347c83",
+      "ndk_tune_a10_dump_sha256": "074c425a431b19d96daa5590ea0bad0d7bbf6b6e9c8d8f250aa51b1f0e347c83"
+    }
+  },
+  "ios": {
+    "project": "CMake Xcode source bundle",
+    "xcode_built": false,
+    "device_tested": false,
+    "common_cpp_replay_checked_on_linux": true,
+    "source_and_plist_checked": true
+  },
+  "sha256": {
+    "fdsdk-ios-arm64-106.zip": "2630db914343728a8f7adf0e44d2ddc93a680c81a5bcd06e600aef1adb0b14c4",
+    "fdsdk-android-arm64-106.zip": "6420afeab6339b74a240897657b2b54a45b155798e772c849780a0f07d6bd787",
+    "input.nv12": "c4491fc34b33b67ad3a7f88634749b60856a89b31ce6daca70ae901744315ffc"
+  }
+}

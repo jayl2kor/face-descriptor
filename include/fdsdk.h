@@ -91,10 +91,23 @@ typedef struct {
  * Only pass a face from this exact image. Request 106, 240 or 280 points. Low presence returns count=0.
  * Pose degrees are approximate, in the source camera frame. */
 int fd_mesh_create(const char* model_path, fd_mesh** out);
+/* Optional fixed-size batch executor. Workers includes the calling thread.
+ * Model weights are shared. Use only one call at a time per mesh handle. */
+int fd_mesh_create_workers(const char* model_path, int workers, fd_mesh** out);
+/* Pair one mesh with a detector for sequential use on a single stream.
+ * Serialize all calls on both handles. Either handle can be destroyed first.
+ * Shared scratch is counted once, by fd_mesh_memory_bytes while paired.
+ * Sum both byte queries to get the combined model and workspace allocation. */
+int fd_mesh_create_for_engine(fd_engine* engine, const char* model_path, int workers, fd_mesh** out);
 void fd_mesh_destroy(fd_mesh* mesh);
 size_t fd_mesh_memory_bytes(const fd_mesh* mesh);
 int fd_landmarks(fd_mesh* mesh, const fd_image* image, const fd_face* face, int count,
                  fd_landmark_result* out);
+/* Evaluate 0..FD_CAPACITY observations from this image, preserving input order.
+ * Allocate face_count outputs. Predictions are rejected. As for fd_landmarks,
+ * check every output count for low presence even if the call returned FD_OK. */
+int fd_landmarks_batch(fd_mesh* mesh, const fd_image* image, const fd_face* faces, int face_count,
+                       int point_count, fd_landmark_result* out);
 
 int fd_defaults(int mode, fd_options* out);
 int fd_create(const char* model_path, const fd_options* options, fd_engine** out);

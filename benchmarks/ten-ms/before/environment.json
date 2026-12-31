@@ -1,0 +1,24 @@
+{
+  "affinity": [
+    14,
+    12
+  ],
+  "siblings": [
+    "14-15",
+    "12-13"
+  ],
+  "platform": "Linux-5.15.0-139-generic-x86_64-with-glibc2.31",
+  "cpu": "Intel(R) Core(TM) i9-14900KF",
+  "shifts": [
+    -12,
+    0,
+    12,
+    0
+  ],
+  "sha256": {
+    "libfdsdk.so": "6a0a76eee8cd43343f96343d881f4b7dd4e5b2d0ef0ce32b68c5b2fa36a5cfb9",
+    "fd_live_bench": "f98d645ddab7ee79640eebe5835c5a85cb5aaf8692f728015b831f6b3e172def",
+    "yunet.fd": "65345452f941a58ca4ded430f9e63a650e38826b6747de3c2d6063a0f069cc33",
+    "mesh.fd": "f8cde914deb5788dfeec3bc0660c23e2c3dcdcfe2852a9d1135b2726d5add7b8"
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-30",
+  "target": "arm64-v8a, android-24, Release",
+  "ndk": "r28c (28.2.13676358)",
+  "api_symbols": [
+    "fd_abi_version",
+    "fd_backend",
+    "fd_create",
+    "fd_defaults",
+    "fd_destroy",
+    "fd_detect",
+    "fd_landmarks",
+    "fd_landmarks_batch",
+    "fd_memory_bytes",
+    "fd_mesh_create",
+    "fd_mesh_create_workers",
+    "fd_mesh_destroy",
+    "fd_mesh_memory_bytes",
+    "fd_process",
+    "fd_redact_bgr",
+    "fd_reset"
+  ],
+  "load_segment_alignment": 16384,
+  "sha256": {
+    "dist/fdsdk-android-arm64-106.zip": "6e52081182f61c89ac26d5b3786096705d3c4cc5f2ca0f24aa23fdca1459a1a8",
+    "dist/android/lib/libfdsdk.so": "58d445a0789c380e1a1fc96855e21fa88ae0ca692d02d322ed7dbdb337e3a79f",
+    "dist/android/bin/fd_live_bench": "881696629ca7b090d0f15be506117c5ffd37b7e04ceadffbc483c4d1e7a2c1c6",
+    "dist/android/include/fdsdk.h": "3ba132398cfa5da9cc496d9f63484d267577774f44532748d553c22b5a2979cc",
+    "dist/android/share/fdsdk/mesh.fd": "f8cde914deb5788dfeec3bc0660c23e2c3dcdcfe2852a9d1135b2726d5add7b8",
+    "dist/android/share/fdsdk/yunet.fd": "65345452f941a58ca4ded430f9e63a650e38826b6747de3c2d6063a0f069cc33"
+  },
+  "sample_sha256": "c4491fc34b33b67ad3a7f88634749b60856a89b31ce6daca70ae901744315ffc",
+  "emulator": "qemu-aarch64-static 4.2.1 user mode, linker64 and Bionic from ARM64 Android API 24 arm64-v8a-24_r09.zip",
+  "emulator_system_image_sha1": "e88ebdf4533efa0370603ee4ab0e7834e0cc364f",
+  "actual_device": false,
+  "timing_excluded": true,
+  "tests_native_c": "passed",
+  "filter_example": "compiled and linked",
+  "warning": "API 24 linker reported unsupported flags DT_FLAGS_1=0x8000001, execution continued",
+  "smoke": {
+    "backend": "NEON",
+    "width": 3840,
+    "height": 2160,
+    "loop_frames": 4,
+    "mode": 0,
+    "edge": 320,
+    "network": [
+      320,
+      192
+    ],
+    "warmup": 20,
+    "processed": 4,
+    "workers": 2,
+    "count_min": 10,
+    "count_max": 10,
+    "predicted_frames": 0,
+    "overflow_frames": 0,
+    "mesh_calls": 40,
+    "mesh_ok": 40,
+    "all_106_frames": 4
+  }
+}

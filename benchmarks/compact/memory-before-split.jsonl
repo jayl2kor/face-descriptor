@@ -1,0 +1,2 @@
+{"edge":320,"frames":30,"input_bytes":12441600,"sdk_bytes":3462204,"baseline_rss":15540224,"max_sampled_rss":19165184,"rss_delta":3624960,"baseline_anonymous":12693504,"max_sampled_anonymous":16048128,"anonymous_delta":3354624}
+{"edge":480,"frames":30,"input_bytes":12441600,"sdk_bytes":3887676,"baseline_rss":15548416,"max_sampled_rss":19685376,"rss_delta":4136960,"baseline_anonymous":12693504,"max_sampled_anonymous":16470016,"anonymous_delta":3776512}

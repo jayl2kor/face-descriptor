@@ -1,0 +1,18 @@
+{
+  "sha256": {
+    "fd_live_bench": "dd7cc30c9df353f75e4c051b42dad69cc42b65f05d4dcb251e86455a786e176c",
+    "libfdsdk.so": "a7c81fe9c341596411239196031513fc7f41be87951f73dedf4cbbb26cd31abe",
+    "yunet.fd": "65345452f941a58ca4ded430f9e63a650e38826b6747de3c2d6063a0f069cc33",
+    "mesh.fd": "f8cde914deb5788dfeec3bc0660c23e2c3dcdcfe2852a9d1135b2726d5add7b8",
+    "input.nv12": "c4491fc34b33b67ad3a7f88634749b60856a89b31ce6daca70ae901744315ffc"
+  },
+  "shift_px": [
+    -12,
+    0,
+    12,
+    0
+  ],
+  "faces": 10,
+  "input": "3840x2160 NV12",
+  "docker": "28.1.1 cgroupfs v1"
+}

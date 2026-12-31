@@ -60,6 +60,51 @@ int main(int argc, char** argv) {
     face.height = 128;
     CHECK(fd_landmarks(mesh, &im, &face, 280, &lm) == FD_OK);
     fd_mesh_destroy(mesh);
+    CHECK(fd_mesh_create_workers(argv[2], 0, &mesh) == FD_INVALID && !mesh);
+    CHECK(fd_mesh_create_workers(argv[2], 3, &mesh) == FD_OK);
+    fd_landmark_result batch[2];
+    fd_face observations[2] = {face, face};
+    CHECK(fd_landmarks_batch(mesh, &im, NULL, 0, 106, NULL) == FD_OK);
+    CHECK(fd_landmarks_batch(mesh, &im, observations, -1, 106, batch) == FD_INVALID);
+    CHECK(fd_landmarks_batch(mesh, &im, observations, 2, 280, batch) == FD_OK);
+    CHECK(batch[0].count == lm.count && batch[1].presence == lm.presence);
+    observations[1].source = FD_PREDICTED;
+    CHECK(fd_landmarks_batch(mesh, &im, observations, 2, 106, batch) == FD_INVALID);
+    CHECK(batch[0].count == 0 && batch[1].count == 0);
+    fd_mesh_destroy(mesh);
+    CHECK(fd_mesh_create_for_engine(NULL, argv[2], 2, &mesh) == FD_INVALID && !mesh);
+    CHECK(fd_defaults(FD_FAST, &opt) == FD_OK);
+    opt.input_long = 480;
+    CHECK(fd_create(argv[1], &opt, &engine) == FD_OK);
+    CHECK(fd_mesh_create_for_engine(engine, argv[2], 0, &mesh) == FD_INVALID && !mesh);
+    CHECK(fd_mesh_create_for_engine(engine, argv[1], 2, &mesh) == FD_MODEL_ERROR && !mesh);
+    CHECK(fd_mesh_create_for_engine(engine, argv[2], 2, &mesh) == FD_OK);
+    fd_mesh* extra = NULL;
+    CHECK(fd_mesh_create_for_engine(engine, argv[2], 1, &extra) == FD_INVALID && !extra);
+    observations[1] = face;
+    im.height = 360;
+    const size_t memory = fd_memory_bytes(engine) + fd_mesh_memory_bytes(mesh);
+    CHECK(memory > 0 && memory <= 4000000);
+    for (int i = 0; i < 2; ++i) {
+        im.rotation = i * 90;
+        CHECK(fd_detect(engine, &im, &r) == FD_OK);
+        CHECK(fd_landmarks_batch(mesh, &im, observations, 2, 280, batch) == FD_OK);
+        CHECK(fd_memory_bytes(engine) + fd_mesh_memory_bytes(mesh) == memory);
+    }
+    printf("paired_bytes=%zu\n", memory);
+    // A later square input grows the shared allocation. Workers must re-read
+    // the new address, including when only the mesh handle remains alive.
+    im.height = 640;
+    CHECK(fd_detect(engine, &im, &r) == FD_OK);
+    CHECK(fd_landmarks_batch(mesh, &im, observations, 2, 280, batch) == FD_OK);
+    CHECK(batch[0].presence == lm.presence && batch[1].presence == lm.presence);
+    fd_mesh_destroy(mesh);
+    CHECK(fd_detect(engine, &im, &r) == FD_OK);
+    CHECK(fd_mesh_create_for_engine(engine, argv[2], 2, &mesh) == FD_OK);
+    fd_destroy(engine);
+    CHECK(fd_landmarks_batch(mesh, &im, observations, 2, 280, batch) == FD_OK);
+    CHECK(batch[0].presence == lm.presence && batch[1].presence == lm.presence);
+    fd_mesh_destroy(mesh);
     free(data);
     return 0;
 }

@@ -1,4 +1,5 @@
 #include "pipeline.h"
+#include "pixel_batch.h"
 
 namespace fd {
 bool valid_image(const fd_image& im) {
@@ -37,7 +38,7 @@ Sample coordinate(int p, int n, int size, int base) {
 template <int bytes, bool rgb>
 void packed(const fd_image& im, const Transform& t, const Sample* xs, float* dst) {
     const auto step = ptrdiff_t(im.strides[0]);
-    for (int y = 0; y < t.scaled_h; ++y) {
+    for (int y = t.first_row(); y < t.end_row(); ++y) {
         auto sy = coordinate(y, t.scaled_h, t.roi.h, t.roi.y);
         const uint8_t* a = im.planes[0] + sy.lo * step;
         const uint8_t* b = im.planes[0] + sy.hi * step;
@@ -58,7 +59,27 @@ void packed(const fd_image& im, const Transform& t, const Sample* xs, float* dst
 template <int format> void yuv(const fd_image& im, const Transform& t, const Sample* xs, float* dst) {
     constexpr bool planar = format == FD_I420;
     constexpr int u_offset = format == FD_NV21;
-    for (int y = 0; y < t.scaled_h; ++y) {
+#if FD_VECTOR_PIXELS
+    // All output rows use the same horizontal samples and chroma offsets.
+    using namespace pixel_batch;
+    Columns columns[1280 / width];
+    F fractions[1280 / width];
+    const bool vectorize = !planar && supported(im);
+    if (vectorize) {
+        for (int x = 0; x + width <= t.scaled_w; x += width) {
+            I left{};
+            F fx{};
+            for (int p = 0; p < width; ++p) {
+                const auto sx = xs[x + p];
+                left[p] = std::min(sx.lo, im.width - 2);
+                fx[p] = sx.lo == im.width - 1 ? 1.f : sx.f;
+            }
+            columns[x / width] = Columns(left, im.width);
+            fractions[x / width] = fx;
+        }
+    }
+#endif
+    for (int y = t.first_row(); y < t.end_row(); ++y) {
         const auto sy = coordinate(y, t.scaled_h, t.roi.h, t.roi.y);
         float* row = dst + ((y + t.top) * t.width + t.left) * 3;
         const uint8_t* ya = im.planes[0] + ptrdiff_t(sy.lo) * im.strides[0];
@@ -77,7 +98,20 @@ template <int format> void yuv(const fd_image& im, const Transform& t, const Sam
             out[1] = float(std::clamp((value - 100 * cb - 208 * cr) >> 8, 0, 255));
             out[2] = float(std::clamp((value + 409 * cr) >> 8, 0, 255));
         };
-        for (int x = 0; x < t.scaled_w; ++x, row += 3) {
+        int x = 0;
+#if FD_VECTOR_PIXELS
+        if (vectorize) {
+            for (; x + width <= t.scaled_w; x += width, row += 3 * width) {
+                const auto& cols = columns[x / width];
+                const auto fx = fractions[x / width];
+                auto top = cols.sample<format == FD_NV21>(ya, ua - u_offset, I{}, I{}, fx);
+                auto bottom = cols.sample<format == FD_NV21>(yb, ub - u_offset, I{}, I{}, fx);
+                auto result = mix(top, bottom, F{} + sy.f);
+                store(row, result.b, result.g, result.r);
+            }
+        }
+#endif
+        for (; x < t.scaled_w; ++x, row += 3) {
             const Sample sx = xs[x];
             float a[3], b[3], c[3], d[3];
             convert(ya, ua, va, sx.lo, a);
@@ -134,8 +168,18 @@ void preprocess(const fd_image& im, const Transform& t, float* dst) {
     Sample xs[1280];
     for (int x = 0; x < t.scaled_w; ++x)
         xs[x] = coordinate(x, t.scaled_w, t.roi.w, t.roi.x);
-    if (t.width != t.scaled_w || t.height != t.scaled_h)
-        std::fill_n(dst, t.width * t.height * 3, 0.f);
+    // The active rectangle is overwritten below. Only clear letterbox padding.
+    const int top = std::clamp(t.top, 0, t.height);
+    std::fill_n(dst, top * t.width * 3, 0.f);
+    const int bottom = std::clamp(t.top + t.scaled_h, 0, t.height);
+    std::fill_n(dst + bottom * t.width * 3, (t.height - bottom) * t.width * 3, 0.f);
+    if (t.width != t.scaled_w) {
+        for (int y = top; y < bottom; ++y) {
+            auto* row = dst + y * t.width * 3;
+            std::fill_n(row, t.left * 3, 0.f);
+            std::fill(row + (t.left + t.scaled_w) * 3, row + t.width * 3, 0.f);
+        }
+    }
     if (!im.rotation) {
         switch (im.format) {
         case FD_BGR:
@@ -154,7 +198,7 @@ void preprocess(const fd_image& im, const Transform& t, float* dst) {
             return yuv<FD_I420>(im, t, xs, dst);
         }
     }
-    for (int y = 0; y < t.scaled_h; ++y) {
+    for (int y = t.first_row(); y < t.end_row(); ++y) {
         auto sy = coordinate(y, t.scaled_h, t.roi.h, t.roi.y);
         float* row = dst + ((y + t.top) * t.width + t.left) * 3;
         for (int x = 0; x < t.scaled_w; ++x) {

@@ -1,0 +1,850 @@
+{
+  "reference": "6a0a76eee8cd43343f96343d881f4b7dd4e5b2d0ef0ce32b68c5b2fa36a5cfb9",
+  "candidate": "06f43e1edce9f846eedc062c74b644064e38c8a428a4723eaa9bfbe4ef36e6cd",
+  "mac": {
+    "full_106_mac": 112240384,
+    "pruned_106_mac": 35959552,
+    "head_106_mac": 112128,
+    "full_280_mac": 112418560,
+    "exact_zero_feature_weights": 1552,
+    "feature_weights": 464080
+  },
+  "scenes": {
+    "320": {
+      "regular": {
+        "frames": 4,
+        "gt": 40,
+        "observed": 40,
+        "tp": 40,
+        "complete": 4,
+        "marks": 40,
+        "max_missing_frames": 0,
+        "id_changes": 0,
+        "face_106": {
+          "before": 40,
+          "after": 40,
+          "int8_probe": 40,
+          "pruned_probe": 0
+        },
+        "changed_presence": {
+          "before": 0,
+          "after": 0,
+          "int8_probe": 0,
+          "pruned_probe": 40
+        },
+        "nme_vs_before": {
+          "before": {
+            "pairs": 40,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "after": {
+            "pairs": 40,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "int8_probe": {
+            "pairs": 40,
+            "mean": 0.012253051247019751,
+            "max": 0.01325479070687823
+          },
+          "pruned_probe": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          }
+        },
+        "fp": 0,
+        "fn": 0,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "fppi": 0.0,
+        "jitter_pairs": 30,
+        "jitter_p95": 0.0033240160646088976
+      },
+      "small": {
+        "frames": 4,
+        "gt": 40,
+        "observed": 0,
+        "tp": 0,
+        "complete": 0,
+        "marks": 0,
+        "max_missing_frames": 4,
+        "id_changes": 0,
+        "face_106": {
+          "before": 0,
+          "after": 0,
+          "int8_probe": 0,
+          "pruned_probe": 0
+        },
+        "changed_presence": {
+          "before": 0,
+          "after": 0,
+          "int8_probe": 0,
+          "pruned_probe": 0
+        },
+        "nme_vs_before": {
+          "before": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          },
+          "after": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          },
+          "int8_probe": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          },
+          "pruned_probe": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          }
+        },
+        "fp": 0,
+        "fn": 40,
+        "recall": 0.0,
+        "precision": null,
+        "f1": 0.0,
+        "fppi": 0.0,
+        "jitter_pairs": 0,
+        "jitter_p95": null
+      },
+      "mixed": {
+        "frames": 4,
+        "gt": 40,
+        "observed": 20,
+        "tp": 20,
+        "complete": 0,
+        "marks": 20,
+        "max_missing_frames": 4,
+        "id_changes": 0,
+        "face_106": {
+          "before": 20,
+          "after": 20,
+          "int8_probe": 20,
+          "pruned_probe": 0
+        },
+        "changed_presence": {
+          "before": 0,
+          "after": 0,
+          "int8_probe": 0,
+          "pruned_probe": 20
+        },
+        "nme_vs_before": {
+          "before": {
+            "pairs": 20,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "after": {
+            "pairs": 20,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "int8_probe": {
+            "pairs": 20,
+            "mean": 0.012217111908302734,
+            "max": 0.013136435064765237
+          },
+          "pruned_probe": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          }
+        },
+        "fp": 0,
+        "fn": 20,
+        "recall": 0.5,
+        "precision": 1.0,
+        "f1": 0.6666666666666666,
+        "fppi": 0.0,
+        "jitter_pairs": 15,
+        "jitter_p95": 0.0029335091668061673
+      },
+      "large": {
+        "frames": 4,
+        "gt": 4,
+        "observed": 4,
+        "tp": 4,
+        "complete": 4,
+        "marks": 4,
+        "max_missing_frames": 0,
+        "id_changes": 0,
+        "face_106": {
+          "before": 4,
+          "after": 4,
+          "int8_probe": 4,
+          "pruned_probe": 0
+        },
+        "changed_presence": {
+          "before": 0,
+          "after": 0,
+          "int8_probe": 0,
+          "pruned_probe": 4
+        },
+        "nme_vs_before": {
+          "before": {
+            "pairs": 4,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "after": {
+            "pairs": 4,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "int8_probe": {
+            "pairs": 4,
+            "mean": 0.013497688049352904,
+            "max": 0.013682970262844126
+          },
+          "pruned_probe": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          }
+        },
+        "fp": 0,
+        "fn": 0,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "fppi": 0.0,
+        "jitter_pairs": 3,
+        "jitter_p95": 0.0008992195659180528
+      },
+      "dark": {
+        "frames": 4,
+        "gt": 40,
+        "observed": 40,
+        "tp": 40,
+        "complete": 4,
+        "marks": 40,
+        "max_missing_frames": 0,
+        "id_changes": 0,
+        "face_106": {
+          "before": 40,
+          "after": 40,
+          "int8_probe": 40,
+          "pruned_probe": 0
+        },
+        "changed_presence": {
+          "before": 0,
+          "after": 0,
+          "int8_probe": 0,
+          "pruned_probe": 40
+        },
+        "nme_vs_before": {
+          "before": {
+            "pairs": 40,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "after": {
+            "pairs": 40,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "int8_probe": {
+            "pairs": 40,
+            "mean": 0.012335384461305,
+            "max": 0.013957070062223667
+          },
+          "pruned_probe": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          }
+        },
+        "fp": 0,
+        "fn": 0,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "fppi": 0.0,
+        "jitter_pairs": 30,
+        "jitter_p95": 0.002834885975270123
+      },
+      "occluded": {
+        "frames": 4,
+        "gt": 40,
+        "observed": 40,
+        "tp": 40,
+        "complete": 4,
+        "marks": 40,
+        "max_missing_frames": 0,
+        "id_changes": 0,
+        "face_106": {
+          "before": 40,
+          "after": 40,
+          "int8_probe": 40,
+          "pruned_probe": 0
+        },
+        "changed_presence": {
+          "before": 0,
+          "after": 0,
+          "int8_probe": 0,
+          "pruned_probe": 40
+        },
+        "nme_vs_before": {
+          "before": {
+            "pairs": 40,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "after": {
+            "pairs": 40,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "int8_probe": {
+            "pairs": 40,
+            "mean": 0.016171688066960323,
+            "max": 0.019342167961313265
+          },
+          "pruned_probe": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          }
+        },
+        "fp": 0,
+        "fn": 0,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "fppi": 0.0,
+        "jitter_pairs": 30,
+        "jitter_p95": 0.0061157303970797595
+      },
+      "roll": {
+        "frames": 4,
+        "gt": 40,
+        "observed": 40,
+        "tp": 40,
+        "complete": 4,
+        "marks": 40,
+        "max_missing_frames": 0,
+        "id_changes": 0,
+        "face_106": {
+          "before": 40,
+          "after": 40,
+          "int8_probe": 40,
+          "pruned_probe": 0
+        },
+        "changed_presence": {
+          "before": 0,
+          "after": 0,
+          "int8_probe": 0,
+          "pruned_probe": 40
+        },
+        "nme_vs_before": {
+          "before": {
+            "pairs": 40,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "after": {
+            "pairs": 40,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "int8_probe": {
+            "pairs": 40,
+            "mean": 0.01110451745857673,
+            "max": 0.012309538562055935
+          },
+          "pruned_probe": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          }
+        },
+        "fp": 0,
+        "fn": 0,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "fppi": 0.0,
+        "jitter_pairs": 30,
+        "jitter_p95": 0.004013094746842054
+      },
+      "group": {
+        "frames": 48,
+        "gt": 576,
+        "observed": 454,
+        "tp": 401,
+        "complete": 0,
+        "marks": 287,
+        "max_missing_frames": 18,
+        "id_changes": 3,
+        "face_106": {
+          "before": 306,
+          "after": 306,
+          "int8_probe": 300,
+          "pruned_probe": 0
+        },
+        "changed_presence": {
+          "before": 0,
+          "after": 0,
+          "int8_probe": 16,
+          "pruned_probe": 306
+        },
+        "nme_vs_before": {
+          "before": {
+            "pairs": 306,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "after": {
+            "pairs": 306,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "int8_probe": {
+            "pairs": 295,
+            "mean": 0.014693402755625851,
+            "max": 0.08899472183364936
+          },
+          "pruned_probe": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          }
+        },
+        "fp": 53,
+        "fn": 175,
+        "recall": 0.6961805555555556,
+        "precision": 0.8832599118942731,
+        "f1": 0.7786407766990291,
+        "fppi": 1.1041666666666667,
+        "jitter_pairs": 207,
+        "jitter_p95": 0.03896866028733145
+      }
+    },
+    "480": {
+      "regular": {
+        "frames": 4,
+        "gt": 40,
+        "observed": 40,
+        "tp": 40,
+        "complete": 4,
+        "marks": 40,
+        "max_missing_frames": 0,
+        "id_changes": 0,
+        "face_106": {
+          "before": 40,
+          "after": 40,
+          "int8_probe": 40,
+          "pruned_probe": 0
+        },
+        "changed_presence": {
+          "before": 0,
+          "after": 0,
+          "int8_probe": 0,
+          "pruned_probe": 40
+        },
+        "nme_vs_before": {
+          "before": {
+            "pairs": 40,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "after": {
+            "pairs": 40,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "int8_probe": {
+            "pairs": 40,
+            "mean": 0.012225010902655601,
+            "max": 0.013176068133586627
+          },
+          "pruned_probe": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          }
+        },
+        "fp": 0,
+        "fn": 0,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "fppi": 0.0,
+        "jitter_pairs": 30,
+        "jitter_p95": 0.003072960504665927
+      },
+      "small": {
+        "frames": 4,
+        "gt": 40,
+        "observed": 0,
+        "tp": 0,
+        "complete": 0,
+        "marks": 0,
+        "max_missing_frames": 4,
+        "id_changes": 0,
+        "face_106": {
+          "before": 0,
+          "after": 0,
+          "int8_probe": 0,
+          "pruned_probe": 0
+        },
+        "changed_presence": {
+          "before": 0,
+          "after": 0,
+          "int8_probe": 0,
+          "pruned_probe": 0
+        },
+        "nme_vs_before": {
+          "before": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          },
+          "after": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          },
+          "int8_probe": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          },
+          "pruned_probe": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          }
+        },
+        "fp": 0,
+        "fn": 40,
+        "recall": 0.0,
+        "precision": null,
+        "f1": 0.0,
+        "fppi": 0.0,
+        "jitter_pairs": 0,
+        "jitter_p95": null
+      },
+      "mixed": {
+        "frames": 4,
+        "gt": 40,
+        "observed": 20,
+        "tp": 20,
+        "complete": 0,
+        "marks": 20,
+        "max_missing_frames": 4,
+        "id_changes": 0,
+        "face_106": {
+          "before": 20,
+          "after": 20,
+          "int8_probe": 20,
+          "pruned_probe": 0
+        },
+        "changed_presence": {
+          "before": 0,
+          "after": 0,
+          "int8_probe": 0,
+          "pruned_probe": 20
+        },
+        "nme_vs_before": {
+          "before": {
+            "pairs": 20,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "after": {
+            "pairs": 20,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "int8_probe": {
+            "pairs": 20,
+            "mean": 0.012266748767668673,
+            "max": 0.012895118341139118
+          },
+          "pruned_probe": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          }
+        },
+        "fp": 0,
+        "fn": 20,
+        "recall": 0.5,
+        "precision": 1.0,
+        "f1": 0.6666666666666666,
+        "fppi": 0.0,
+        "jitter_pairs": 15,
+        "jitter_p95": 0.0027578767008807114
+      },
+      "large": {
+        "frames": 4,
+        "gt": 4,
+        "observed": 4,
+        "tp": 4,
+        "complete": 4,
+        "marks": 4,
+        "max_missing_frames": 0,
+        "id_changes": 0,
+        "face_106": {
+          "before": 4,
+          "after": 4,
+          "int8_probe": 4,
+          "pruned_probe": 0
+        },
+        "changed_presence": {
+          "before": 0,
+          "after": 0,
+          "int8_probe": 0,
+          "pruned_probe": 4
+        },
+        "nme_vs_before": {
+          "before": {
+            "pairs": 4,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "after": {
+            "pairs": 4,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "int8_probe": {
+            "pairs": 4,
+            "mean": 0.013178775538503513,
+            "max": 0.013580010350821825
+          },
+          "pruned_probe": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          }
+        },
+        "fp": 0,
+        "fn": 0,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "fppi": 0.0,
+        "jitter_pairs": 3,
+        "jitter_p95": 0.0020130510737938704
+      },
+      "dark": {
+        "frames": 4,
+        "gt": 40,
+        "observed": 40,
+        "tp": 40,
+        "complete": 4,
+        "marks": 40,
+        "max_missing_frames": 0,
+        "id_changes": 0,
+        "face_106": {
+          "before": 40,
+          "after": 40,
+          "int8_probe": 40,
+          "pruned_probe": 0
+        },
+        "changed_presence": {
+          "before": 0,
+          "after": 0,
+          "int8_probe": 0,
+          "pruned_probe": 40
+        },
+        "nme_vs_before": {
+          "before": {
+            "pairs": 40,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "after": {
+            "pairs": 40,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "int8_probe": {
+            "pairs": 40,
+            "mean": 0.012683747513662452,
+            "max": 0.013347552668235877
+          },
+          "pruned_probe": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          }
+        },
+        "fp": 0,
+        "fn": 0,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "fppi": 0.0,
+        "jitter_pairs": 30,
+        "jitter_p95": 0.0023776703170082605
+      },
+      "occluded": {
+        "frames": 4,
+        "gt": 40,
+        "observed": 40,
+        "tp": 40,
+        "complete": 4,
+        "marks": 40,
+        "max_missing_frames": 0,
+        "id_changes": 0,
+        "face_106": {
+          "before": 40,
+          "after": 40,
+          "int8_probe": 40,
+          "pruned_probe": 0
+        },
+        "changed_presence": {
+          "before": 0,
+          "after": 0,
+          "int8_probe": 0,
+          "pruned_probe": 40
+        },
+        "nme_vs_before": {
+          "before": {
+            "pairs": 40,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "after": {
+            "pairs": 40,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "int8_probe": {
+            "pairs": 40,
+            "mean": 0.01762291743504199,
+            "max": 0.02121186539103862
+          },
+          "pruned_probe": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          }
+        },
+        "fp": 0,
+        "fn": 0,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "fppi": 0.0,
+        "jitter_pairs": 30,
+        "jitter_p95": 0.005497105429798091
+      },
+      "roll": {
+        "frames": 4,
+        "gt": 40,
+        "observed": 40,
+        "tp": 40,
+        "complete": 4,
+        "marks": 40,
+        "max_missing_frames": 0,
+        "id_changes": 0,
+        "face_106": {
+          "before": 40,
+          "after": 40,
+          "int8_probe": 40,
+          "pruned_probe": 0
+        },
+        "changed_presence": {
+          "before": 0,
+          "after": 0,
+          "int8_probe": 0,
+          "pruned_probe": 40
+        },
+        "nme_vs_before": {
+          "before": {
+            "pairs": 40,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "after": {
+            "pairs": 40,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "int8_probe": {
+            "pairs": 40,
+            "mean": 0.011033461549120872,
+            "max": 0.012197603512878455
+          },
+          "pruned_probe": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          }
+        },
+        "fp": 0,
+        "fn": 0,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "fppi": 0.0,
+        "jitter_pairs": 30,
+        "jitter_p95": 0.002802083387015423
+      },
+      "group": {
+        "frames": 48,
+        "gt": 576,
+        "observed": 576,
+        "tp": 575,
+        "complete": 46,
+        "marks": 574,
+        "max_missing_frames": 1,
+        "id_changes": 0,
+        "face_106": {
+          "before": 575,
+          "after": 575,
+          "int8_probe": 575,
+          "pruned_probe": 0
+        },
+        "changed_presence": {
+          "before": 0,
+          "after": 0,
+          "int8_probe": 0,
+          "pruned_probe": 575
+        },
+        "nme_vs_before": {
+          "before": {
+            "pairs": 575,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "after": {
+            "pairs": 575,
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "int8_probe": {
+            "pairs": 575,
+            "mean": 0.011971465399593284,
+            "max": 0.030677820713457767
+          },
+          "pruned_probe": {
+            "pairs": 0,
+            "mean": null,
+            "max": null
+          }
+        },
+        "fp": 1,
+        "fn": 1,
+        "recall": 0.9982638888888888,
+        "precision": 0.9982638888888888,
+        "f1": 0.9982638888888888,
+        "fppi": 0.020833333333333332,
+        "jitter_pairs": 560,
+        "jitter_p95": 0.010083336394739208
+      }
+    }
+  }
+}
