@@ -6,10 +6,12 @@
 namespace {
 // Reference reads one pixel at a time, including odd chroma boundaries.
 void reference(const fd_image& im, float u, float v, float* bgr) {
-    u = std::clamp(u, 0.f, float(im.width - 1));
-    v = std::clamp(v, 0.f, float(im.height - 1));
+    const int w = im.rotation % 180 ? im.height : im.width;
+    const int h = im.rotation % 180 ? im.width : im.height;
+    u = std::clamp(u, 0.f, float(w - 1));
+    v = std::clamp(v, 0.f, float(h - 1));
     const int x = int(u), y = int(v);
-    const int right = std::min(x + 1, im.width - 1), bottom = std::min(y + 1, im.height - 1);
+    const int right = std::min(x + 1, w - 1), bottom = std::min(y + 1, h - 1);
     float a[3], b[3], c[3], d[3];
     fd::sample_pixel(im, x, y, a);
     fd::sample_pixel(im, right, y, b);
@@ -34,35 +36,41 @@ template <int format> bool verify(int pad) {
             item = static_cast<uint8_t>(seed >> 24);
         }
     fd_image im{{y.data(), u.data(), v.data()}, {stride, chroma, chroma}, w, h, format, 0};
-    for (const int edge : {128, 320, 480}) {
-        const auto t = fd::Transform::make({0, 0, w, h}, edge, false);
-        std::vector<float> image(t.width * t.height * 3, -1.f);
-        fd::preprocess(im, t, image.data());
-        auto window = t;
-        window.height /= 2;
-        std::vector<float> halves(image.size(), -1.f);
-        fd::preprocess(im, window, halves.data());
-        window.top -= window.height;
-        fd::preprocess(im, window, halves.data() + halves.size() / 2);
-        if (image != halves)
-            return false;
-        for (int y = 0; y < t.height; ++y)
-            for (int x = 0; x < t.width; ++x)
-                if (x < t.left || x >= t.left + t.scaled_w || y < t.top || y >= t.top + t.scaled_h)
+    for (int rotation : {0, 90, 180, 270}) {
+        im.rotation = rotation;
+        const int rw = rotation % 180 ? h : w, rh = rotation % 180 ? w : h;
+        for (const int edge : {128, 224, 320, 480}) {
+            const auto t = fd::Transform::make({0, 0, rw, rh}, edge, false);
+            std::vector<float> image(t.width * t.height * 3, -1.f);
+            fd::preprocess(im, t, image.data());
+            auto window = t;
+            window.height /= 2;
+            std::vector<float> halves(image.size(), -1.f);
+            fd::preprocess(im, window, halves.data());
+            window.top -= window.height;
+            fd::preprocess(im, window, halves.data() + halves.size() / 2);
+            if (image != halves)
+                return false;
+            for (int y = 0; y < t.height; ++y)
+                for (int x = 0; x < t.width; ++x)
+                    if (x < t.left || x >= t.left + t.scaled_w || y < t.top || y >= t.top + t.scaled_h)
+                        for (int k = 0; k < 3; ++k)
+                            if (image[(y * t.width + x) * 3 + k] != 0.f)
+                                return false;
+            for (int j = 0; j < t.scaled_h; ++j) {
+                for (int i = 0; i < t.scaled_w; ++i) {
+                    float bgr[3];
+                    reference(im, (i + .5f) * rw / t.scaled_w - .5f, (j + .5f) * rh / t.scaled_h - .5f,
+                              bgr);
+                    const float* pixel = image.data() + ((j + t.top) * t.width + t.left + i) * 3;
                     for (int k = 0; k < 3; ++k)
-                        if (image[(y * t.width + x) * 3 + k] != 0.f)
+                        if (std::abs(pixel[k] - bgr[k]) > 0.0001f)
                             return false;
-        for (int j = 0; j < t.scaled_h; ++j) {
-            for (int i = 0; i < t.scaled_w; ++i) {
-                float bgr[3];
-                reference(im, (i + .5f) * w / t.scaled_w - .5f, (j + .5f) * h / t.scaled_h - .5f, bgr);
-                const float* pixel = image.data() + ((j + t.top) * t.width + t.left + i) * 3;
-                for (int k = 0; k < 3; ++k)
-                    if (std::abs(pixel[k] - bgr[k]) > 0.0001f)
-                        return false;
+                }
             }
         }
     }
+    im.rotation = 0;
 #if FD_VECTOR_PIXELS
     using namespace fd::pixel_batch;
     const float coords[8] = {-20.f, .5f, 1.125f, 2.625f, w - 3.25f, w - 1.75f, w - .5f, w + 10.f};

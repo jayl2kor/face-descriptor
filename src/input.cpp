@@ -55,6 +55,71 @@ void packed(const fd_image& im, const Transform& t, const Sample* xs, float* dst
     }
 }
 
+#if FD_VECTOR_PIXELS
+// A camera may deliver a landscape buffer for an upright portrait. Transform
+// the two axes once, retaining the original interpolation order at the seam.
+template <int format, bool transpose>
+void camera(const fd_image& im, const Transform& t, const Sample* xs, float* dst) {
+    using namespace pixel_batch;
+    struct Axis {
+        I lo, hi;
+        F f;
+    };
+    Axis axis[1280 / width];
+    const int groups = (t.scaled_w + width - 1) / width;
+    auto start = [&](int g) { return std::min(g * width, t.scaled_w - width); };
+    for (int g = 0; g < groups; ++g) {
+        for (int i = 0; i < width; ++i) {
+            const Sample x = xs[start(g) + i];
+            axis[g].lo[i] = x.lo;
+            axis[g].hi[i] = x.hi;
+            axis[g].f[i] = x.f;
+        }
+        if (im.rotation == 90 || im.rotation == 180) {
+            const int last = (transpose ? im.height : im.width) - 1;
+            axis[g].lo = last - axis[g].lo;
+            axis[g].hi = last - axis[g].hi;
+        }
+    }
+    auto read = [&](I u, int v) {
+        const I x = transpose ? I{} + v : u;
+        const I y = transpose ? u : I{} + v;
+        if constexpr (format == FD_RGBA || format == FD_BGRA) {
+            return pixel_batch::packed<format>(gather(im.planes[0], y * im.strides[0] + 4 * x));
+        } else {
+            const I col = min_index(x, im.width - 4);
+            const U yy = gather(im.planes[0], y * im.strides[0] + col);
+            const U uv = gather(im.planes[1], (y >> 1) * im.strides[1] + (col & ~1));
+            return rgb<format == FD_NV21>(yy >> (U)((x - col) * 8),
+                                          uv >> (U)(((x & ~1) - (col & ~1)) * 8));
+        }
+    };
+    for (int y = t.first_row(); y < t.end_row(); ++y) {
+        auto sy = coordinate(y, t.scaled_h, t.roi.h, t.roi.y);
+        if (im.rotation == 180 || im.rotation == 270) {
+            const int last = (transpose ? im.width : im.height) - 1;
+            sy.lo = last - sy.lo;
+            sy.hi = last - sy.hi;
+        }
+        float* row = dst + ((y + t.top) * t.width + t.left) * 3;
+        for (int g = 0; g < groups; ++g) {
+            const auto& x = axis[g];
+            const auto a = mix(read(x.lo, sy.lo), read(x.hi, sy.lo), x.f);
+            const auto b = mix(read(x.lo, sy.hi), read(x.hi, sy.hi), x.f);
+            const auto c = mix(a, b, F{} + sy.f);
+            store(row + start(g) * 3, c.b, c.g, c.r);
+        }
+    }
+}
+
+template <int format> void camera(const fd_image& im, const Transform& t, const Sample* xs, float* dst) {
+    if (im.rotation % 180)
+        camera<format, true>(im, t, xs, dst);
+    else
+        camera<format, false>(im, t, xs, dst);
+}
+#endif
+
 // Specialize plane layout outside the pixel loop and reuse chroma rows.
 template <int format> void yuv(const fd_image& im, const Transform& t, const Sample* xs, float* dst) {
     constexpr bool planar = format == FD_I420;
@@ -180,6 +245,18 @@ void preprocess(const fd_image& im, const Transform& t, float* dst) {
             std::fill(row + (t.left + t.scaled_w) * 3, row + t.width * 3, 0.f);
         }
     }
+#if FD_VECTOR_PIXELS
+    if (t.scaled_w >= pixel_batch::width && pixel_batch::supported(im)) {
+        if (im.format == FD_RGBA)
+            return camera<FD_RGBA>(im, t, xs, dst);
+        if (im.format == FD_BGRA)
+            return camera<FD_BGRA>(im, t, xs, dst);
+        if (im.rotation && im.format == FD_NV12)
+            return camera<FD_NV12>(im, t, xs, dst);
+        if (im.rotation && im.format == FD_NV21)
+            return camera<FD_NV21>(im, t, xs, dst);
+    }
+#endif
     if (!im.rotation) {
         switch (im.format) {
         case FD_BGR:
