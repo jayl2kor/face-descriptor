@@ -32,6 +32,14 @@ bool unpack(fd::ModelReader& model, float* hot, uint16_t* half, uint16_t* tail, 
 }
 
 #if defined(__AVX2__) && defined(__GNUC__) && !defined(__F16C__)
+static bool has_f16c() {
+    static const bool enabled = [] {
+        unsigned a, b, c, d;
+        return __get_cpuid(1, &a, &b, &c, &d) && (c & bit_F16C);
+    }();
+    return enabled;
+}
+
 __attribute__((target("f16c"))) void widen_f16c(const uint16_t* src, float* dst, size_t n) {
     for (size_t i = 0; i < n; i += 8)
         storev(dst + i, _mm256_cvtph_ps(_mm_loadu_si128(reinterpret_cast<const __m128i*>(src + i))));
@@ -47,11 +55,7 @@ void widen(const uint16_t* src, float* dst, size_t n) {
     for (; i + 8 <= n; i += 8)
         storev(dst + i, _mm256_cvtph_ps(_mm_loadu_si128(reinterpret_cast<const __m128i*>(src + i))));
 #elif defined(__AVX2__) && defined(__GNUC__)
-    static const bool f16c = [] {
-        unsigned a, b, c, d;
-        return __get_cpuid(1, &a, &b, &c, &d) && (c & bit_F16C);
-    }();
-    if (f16c) {
+    if (has_f16c()) {
         i = n & ~size_t(7);
         widen_f16c(src, dst, i);
     }
@@ -160,10 +164,71 @@ void crop(const fd_image& source, const Roi& roi, float* dst, int begin, int end
 }
 
 namespace attention {
+#if (defined(__aarch64__) && defined(__ARM_NEON)) ||                                                    \
+    (defined(__AVX2__) && defined(__FMA__) && (defined(__GNUC__) || defined(__F16C__)))
+#if defined(__AVX2__) && !defined(__F16C__)
+__attribute__((target("f16c")))
+#endif
+static int
+packed_dot(const float* input, const uint16_t* weights, float* output, int rows, int n) {
+    // Consume binary16 weights directly and reuse each input vector for two
+    // outputs. Preserve the 16 FP32 partial sums and their reduction order.
+    constexpr int groups = 16 / lanes;
+    const int stride = n + 1;
+    int row = 0;
+    for (; row + 2 <= rows; row += 2, weights += 2 * stride) {
+        V acc[2][groups]{};
+        for (int i = 0; i < n; i += 16) {
+            for (int g = 0; g < groups; ++g) {
+                const int k = i + g * lanes;
+                const V x = loadv(input + k);
+                for (int r = 0; r < 2; ++r) {
+                    const auto* w = weights + r * stride + 1 + k;
+#if defined(__aarch64__)
+                    const V v = vcvt_f32_f16(vreinterpret_f16_u16(vld1_u16(w)));
+#else
+                    const V v = _mm256_cvtph_ps(_mm_loadu_si128(reinterpret_cast<const __m128i*>(w)));
+#endif
+                    acc[r][g] = madd(x, v, acc[r][g]);
+                }
+            }
+        }
+        for (int r = 0; r < 2; ++r) {
+            float partial[16];
+            for (int g = 0; g < groups; ++g)
+                storev(partial + g * lanes, acc[r][g]);
+#if defined(__aarch64__)
+            __fp16 bias;
+            std::memcpy(&bias, weights + r * stride, sizeof(bias));
+            float sum = bias;
+#else
+            float sum = _cvtsh_ss(weights[r * stride]);
+#endif
+            for (float v : partial)
+                sum += v;
+            output[row + r] = sum;
+        }
+    }
+    return row;
+}
+
+int regress_pairs(const float* input, const uint16_t* weights, float* output, int rows, int n) {
+#if defined(__AVX2__) && !defined(__F16C__)
+    if (!has_f16c())
+        return 0;
+#endif
+    return packed_dot(input, weights, output, rows, n);
+}
+#else
+int regress_pairs(const float*, const uint16_t*, float*, int, int) {
+    return 0;
+}
+#endif
+
 #if FD_VECTOR_PIXELS
-// A single two-byte read supplies both Y neighbours. Packed rows use
-// integer BT.601 luminance coefficients and never read through padding.
-template <int format>
+// A single gather supplies both Y neighbours. When the entire rotated
+// square fits, the rightmost four-byte fetch stays within the same row.
+template <int format, bool interior = false>
 void luma_pixels(const fd_image& im, const Roi& roi, float* dst, int begin, int end, int side) {
     using namespace fd::pixel_batch;
     F index{};
@@ -173,18 +238,22 @@ void luma_pixels(const fd_image& im, const Roi& roi, float* dst, int begin, int 
         const float v = y - (side - 1) * .5f;
         for (int x = 0; x < side; x += width, dst += width) {
             const F u = index + float(x);
-            F px =
-                clamp(roi.cx + roi.scale * (u * roi.cosine - v * roi.sine) - 0.5f, float(im.width - 1));
-            F py =
-                clamp(roi.cy + roi.scale * (u * roi.sine + v * roi.cosine) - 0.5f, float(im.height - 1));
-            const I i = min_index(__builtin_convertvector(px, I), im.width - 2);
+            F px = roi.cx + roi.scale * (u * roi.cosine - v * roi.sine) - 0.5f;
+            F py = roi.cy + roi.scale * (u * roi.sine + v * roi.cosine) - 0.5f;
+            if constexpr (!interior) {
+                px = clamp(px, float(im.width - 1));
+                py = clamp(py, float(im.height - 1));
+            }
+            I i = __builtin_convertvector(px, I);
+            if constexpr (!interior)
+                i = min_index(i, im.width - 2);
             const I j = __builtin_convertvector(py, I);
             const F fx = px - __builtin_convertvector(i, F), fy = py - __builtin_convertvector(j, F);
             auto sample = [&](I row) {
                 const I off = row * im.strides[0];
                 F a, b;
                 if constexpr (format == FD_NV12) {
-                    const I start = min_index(i, im.width - 4);
+                    const I start = interior ? i : min_index(i, im.width - 4);
                     const U pair = gather(im.planes[0], off + start) >> (U)((i - start) * 8);
                     a = __builtin_convertvector(pair & 255u, F);
                     b = __builtin_convertvector((pair >> 8) & 255u, F);
@@ -197,13 +266,15 @@ void luma_pixels(const fd_image& im, const Roi& roi, float* dst, int begin, int 
                         return __builtin_convertvector(sum, F);
                     };
                     const I left = i * bytes;
-                    const I right = min_index(left + bytes, bytes * im.width - 4);
+                    const I right = interior || bytes == 4
+                                        ? left + bytes
+                                        : min_index(left + bytes, bytes * im.width - 4);
                     a = value(gather(im.planes[0], off + left));
                     b = value(gather(im.planes[0], off + right) >> (U)((left + bytes - right) * 8));
                 }
                 return a + (b - a) * fx;
             };
-            const F a = sample(j), b = sample(min_index(j + 1, im.height - 1));
+            const F a = sample(j), b = sample(interior ? j + 1 : min_index(j + 1, im.height - 1));
             F value = a + (b - a) * fy;
             if constexpr (format == FD_NV12)
                 value = clamp((value - 16.f) * (1.f / 219), 1.f);
@@ -218,6 +289,14 @@ void luma_pixels(const fd_image& im, const Roi& roi, float* dst, int begin, int 
 void crop_luma(const fd_image& im, const Roi& roi, float* dst, int begin, int end, int side) {
 #if FD_VECTOR_PIXELS
     if (fd::pixel_batch::supported(im)) {
+        const float radius = (side - 1) * .5f * roi.scale * (std::abs(roi.cosine) + std::abs(roi.sine));
+        if (roi.cx >= radius + 1 && roi.cy >= radius + 1 && roi.cx + radius <= im.width - 4 &&
+            roi.cy + radius <= im.height - 2) {
+            if (im.format >= FD_NV12)
+                return luma_pixels<FD_NV12, true>(im, roi, dst, begin, end, side);
+            if (im.format == FD_RGBA)
+                return luma_pixels<FD_RGBA, true>(im, roi, dst, begin, end, side);
+        }
         switch (im.format) {
         case FD_RGBA:
             return luma_pixels<FD_RGBA>(im, roi, dst, begin, end, side);

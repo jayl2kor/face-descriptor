@@ -219,7 +219,13 @@ void pointwise(const T* src, T* dst, int pixels, const T*& m) {
         // Six positions leave room for broadcasts in the AVX register file.
         if constexpr (I >= 16 && O >= 16 && lanes == 8) {
             constexpr int tile = std::is_same_v<T, uint16_t> ? 8 : 6;
-            for (const auto end = pixels - pixels % tile; p < end; p += tile)
+            // Finish eight remaining pixels as two groups of four. A
+            // six-pixel group would read every filter twice more for the tail.
+            int end = pixels - pixels % tile;
+            if constexpr (tile == 6)
+                if (pixels - end == 2 && end >= tile)
+                    end -= tile;
+            for (; p < end; p += tile)
                 project<I, O, tile, residual, activate>(src + p * I, dst + p * O + c, b + c, m, slopes);
         }
         const int tail = (pixels - p) % 4;
@@ -315,10 +321,17 @@ void spatial(const T* src, T* dst, int w, int h, const T*& m, int first = 0, int
                         v = madd(loadv(center + ((k / 3 - 1) * w + k % 3 - 1) * C + c),
                                  loadv(kernel + k * C + c), v);
                 } else {
-                    for (int dy = -(y > 0); dy <= (y + 1 < h); ++dy)
-                        for (int dx = -(x > 0); dx <= (x + 1 < w); ++dx)
-                            v = madd(loadv(center + (dy * w + dx) * C + c),
-                                     loadv(kernel + ((dy + 1) * 3 + dx + 1) * C + c), v);
+                    // On small maps most positions touch an edge. Keep the
+                    // row's three taps explicit so the centre is unconditional.
+                    for (int dy = -(y > 0); dy <= (y + 1 < h); ++dy) {
+                        const T* row = center + dy * w * C + c;
+                        const T* filter = kernel + ((dy + 1) * 3 + 1) * C + c;
+                        if (x > 0)
+                            v = madd(loadv(row - C), loadv(filter - C), v);
+                        v = madd(loadv(row), loadv(filter), v);
+                        if (x + 1 < w)
+                            v = madd(loadv(row + C), loadv(filter + C), v);
+                    }
                 }
                 storev(dst + c, relu ? vmax(v, dup(T{})) : v);
             }

@@ -22,6 +22,7 @@ constexpr size_t near_eye = 8 * 8 * 32;
 constexpr size_t near_outputs = unique_rows * 289 + 4 * (near_eye + 1) + face_rows;
 constexpr size_t mono_outputs = unique_rows * 289 + 4 * 129 + face_rows;
 void crop_luma(const fd_image&, const Roi&, float*, int, int, int);
+int regress_pairs(const float*, const uint16_t*, float*, int, int);
 #ifdef FD_COMPILE_FP16
 void crop_luma(const fd_image&, const Roi&, uint16_t*, int, int, int);
 #endif
@@ -76,6 +77,10 @@ template <class T, bool close_up = false> struct Network {
         }
         const int pitch = (w + 2) * C;
         T* line = temp + 3 * pitch;
+        // Batch adjacent rows in the existing per-lane scratch so that
+        // short feature maps do not restart the projection on every row.
+        const int stripe = 3 * pitch + 3 * w * C <= 8192 ? 3 : 1;
+        int pending = 0;
         std::fill_n(temp, 3 * pitch, T{});
         for (int y = std::max(0, first - 1); y <= end; ++y) {
             T* row = temp + ((y + 1) % 3) * pitch + C;
@@ -87,12 +92,15 @@ template <class T, bool close_up = false> struct Network {
                 continue;
             const T* rows[] = {temp + ((y - 1) % 3) * pitch, temp + (y % 3) * pitch,
                                temp + ((y + 1) % 3) * pitch};
-            spatial_row<C, false>(rows, line, w, dw);
+            spatial_row<C, false>(rows, line + pending * w * C, w, dw);
             T* output = dst + (y - 1) * w * C;
             if (dst != src)
                 std::copy_n(rows[1] + C, w * C, output);
-            m = weights;
-            pointwise<C, C, true, true>(line, output, w, m);
+            if (++pending == stripe || y == end) {
+                m = weights;
+                pointwise<C, C, true, true>(line, dst + (y - pending) * w * C, w * pending, m);
+                pending = 0;
+            }
         }
     }
 
@@ -104,7 +112,7 @@ template <class T, bool close_up = false> struct Network {
         // Small maps fit in the existing line buffer. Project them as one
         // batch to reuse filters across row boundaries.
         const int pixels = (end - first) * (w / 2);
-        const bool batch = pixels * I <= 8192 && w <= 24;
+        const bool batch = pixels * I <= 8192;
         for (int y = first; y < end; ++y) {
             T* values = line + (batch ? (y - first) * w / 2 * I : 0);
             const T* row = src + 2 * y * w * I;
@@ -307,10 +315,13 @@ template <class T, bool close_up = false> struct Network {
 
     template <int N>
     static void regress(const T* input, const uint16_t* weights, float* output, int rows) {
+        static_assert(N % 16 == 0);
         alignas(64) float values[N], coeff[N + 1];
         for (int i = 0; i < N; ++i)
             values[i] = scalar(input[i]);
-        for (int row = 0; row < rows; ++row, weights += N + 1) {
+        const int done = regress_pairs(values, weights, output, rows, N);
+        weights += done * (N + 1);
+        for (int row = done; row < rows; ++row, weights += N + 1) {
             widen(weights, coeff, N + 1);
             float acc[16] = {};
             for (int i = 0; i < N; i += 16)

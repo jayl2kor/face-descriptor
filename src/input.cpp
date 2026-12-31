@@ -129,9 +129,14 @@ template <int format> void yuv(const fd_image& im, const Transform& t, const Sam
     using namespace pixel_batch;
     Columns columns[1280 / width];
     F fractions[1280 / width];
-    const bool vectorize = !planar && supported(im);
+    const bool vectorize = !planar && t.scaled_w >= width && supported(im);
+    // Match the packed camera path: overlap a partial final group instead
+    // of converting up to seven pairs of YUV pixels one at a time.
+    const int groups = (t.scaled_w + width - 1) / width;
+    auto start = [&](int g) { return std::min(g * width, t.scaled_w - width); };
     if (vectorize) {
-        for (int x = 0; x + width <= t.scaled_w; x += width) {
+        for (int g = 0; g < groups; ++g) {
+            const int x = start(g);
             I left{};
             F fx{};
             for (int p = 0; p < width; ++p) {
@@ -139,8 +144,8 @@ template <int format> void yuv(const fd_image& im, const Transform& t, const Sam
                 left[p] = std::min(sx.lo, im.width - 2);
                 fx[p] = sx.lo == im.width - 1 ? 1.f : sx.f;
             }
-            columns[x / width] = Columns(left, im.width);
-            fractions[x / width] = fx;
+            columns[g] = Columns(left, im.width);
+            fractions[g] = fx;
         }
     }
 #endif
@@ -163,20 +168,20 @@ template <int format> void yuv(const fd_image& im, const Transform& t, const Sam
             out[1] = float(std::clamp((value - 100 * cb - 208 * cr) >> 8, 0, 255));
             out[2] = float(std::clamp((value + 409 * cr) >> 8, 0, 255));
         };
-        int x = 0;
 #if FD_VECTOR_PIXELS
         if (vectorize) {
-            for (; x + width <= t.scaled_w; x += width, row += 3 * width) {
-                const auto& cols = columns[x / width];
-                const auto fx = fractions[x / width];
+            for (int g = 0; g < groups; ++g) {
+                const auto& cols = columns[g];
+                const auto fx = fractions[g];
                 auto top = cols.sample<format == FD_NV21>(ya, ua - u_offset, I{}, I{}, fx);
                 auto bottom = cols.sample<format == FD_NV21>(yb, ub - u_offset, I{}, I{}, fx);
                 auto result = mix(top, bottom, F{} + sy.f);
-                store(row, result.b, result.g, result.r);
+                store(row + start(g) * 3, result.b, result.g, result.r);
             }
+            continue;
         }
 #endif
-        for (; x < t.scaled_w; ++x, row += 3) {
+        for (int x = 0; x < t.scaled_w; ++x, row += 3) {
             const Sample sx = xs[x];
             float a[3], b[3], c[3], d[3];
             convert(ya, ua, va, sx.lo, a);

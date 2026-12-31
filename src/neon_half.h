@@ -26,21 +26,25 @@ inline float16x8_t vmin(float16x8_t a, float16x8_t b) {
 
 template <int I, int pitch, int P, int groups>
 inline void accumulate(const uint16_t* src, const uint16_t* weights, float16x8_t (&sums)[P][groups]) {
-    static_assert(I % 4 == 0);
-    for (int i = 0; i < I; i += 4) {
-        float16x4_t input[P];
+    static_assert(I % 8 == 0);
+    for (int i = 0; i < I; i += 8) {
+        float16x8_t input[P];
         for (int p = 0; p < P; ++p)
-            input[p] = vreinterpret_f16_u16(vld1_u16(src + p * pitch + i));
+            input[p] = loadv(src + p * pitch + i);
         auto apply = [&](auto lane) {
             for (int k = 0; k < groups; ++k) {
                 auto filter = loadv(weights + (i + lane) * groups * 8 + k * 8);
                 for (int p = 0; p < P; ++p)
-                    sums[p][k] = vfmaq_lane_f16(sums[p][k], filter, input[p], decltype(lane)::value);
+                    sums[p][k] = vfmaq_laneq_f16(sums[p][k], filter, input[p], decltype(lane)::value);
             }
         };
         apply(std::integral_constant<int, 0>{});
         apply(std::integral_constant<int, 1>{});
         apply(std::integral_constant<int, 2>{});
         apply(std::integral_constant<int, 3>{});
+        apply(std::integral_constant<int, 4>{});
+        apply(std::integral_constant<int, 5>{});
+        apply(std::integral_constant<int, 6>{});
+        apply(std::integral_constant<int, 7>{});
     }
 }

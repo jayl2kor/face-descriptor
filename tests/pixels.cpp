@@ -1,9 +1,30 @@
+#include "attention.h"
 #include "pipeline.h"
 #include "pixel_batch.h"
 #include <cstdio>
 #include <vector>
 
 namespace {
+template <int N, int rows> bool regression() {
+    // Dyadic coefficients and inputs give an exact independent scalar
+    // reference, including the odd final row of the face head.
+    constexpr uint16_t half[] = {0x0000, 0x3c00, 0xb800, 0x3800, 0xc000};
+    constexpr float value[] = {0.f, 1.f, -.5f, .5f, -2.f};
+    float input[N], actual[rows], expected[rows]{};
+    std::vector<uint16_t> weights(rows * (N + 1));
+    for (int k = 0; k < N; ++k)
+        input[k] = float(k % 17 - 8) / 8;
+    for (int r = 0; r < rows; ++r) {
+        for (int k = 0; k <= N; ++k) {
+            const int i = (r + k * (1 + r % 4)) % 5;
+            weights[r * (N + 1) + k] = half[i];
+            expected[r] += value[i] * (k ? input[k - 1] : 1.f);
+        }
+    }
+    fd::mesh::attention::Network<float>::regress<N>(input, weights.data(), actual, rows);
+    return std::equal(actual, actual + rows, expected);
+}
+
 // Reference reads one pixel at a time, including odd chroma boundaries.
 void reference(const fd_image& im, float u, float v, float* bgr) {
     const int w = im.rotation % 180 ? im.height : im.width;
@@ -39,7 +60,7 @@ template <int format> bool verify(int pad) {
     for (int rotation : {0, 90, 180, 270}) {
         im.rotation = rotation;
         const int rw = rotation % 180 ? h : w, rh = rotation % 180 ? w : h;
-        for (const int edge : {128, 224, 320, 480}) {
+        for (const int edge : {96, 128, 160, 224, 320, 480}) {
             const auto t = fd::Transform::make({0, 0, rw, rh}, edge, false);
             std::vector<float> image(t.width * t.height * 3, -1.f);
             fd::preprocess(im, t, image.data());
@@ -101,6 +122,10 @@ template <int format> bool verify(int pad) {
 } // namespace
 
 int main() {
+    if (!regression<128, 2>() || !regression<288, 5>() || !regression<2048, 2>()) {
+        std::fprintf(stderr, "Packed regression differs from the scalar result\n");
+        return 1;
+    }
     for (int pad : {0, 13}) {
         if (!verify<FD_BGR>(pad) || !verify<FD_RGB>(pad) || !verify<FD_BGRA>(pad) ||
             !verify<FD_RGBA>(pad) || !verify<FD_NV12>(pad) || !verify<FD_NV21>(pad) ||
