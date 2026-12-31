@@ -28,16 +28,18 @@ def summary(values):
     )
 
 
-def evaluate(before, after, edge):
+def evaluate(before, after, edge, model_names, workers):
     stats = {}
     with ExitStack() as stack:
         detectors, models = [], []
-        for lib, name in ((before, "mesh.fd"), (after, "mesh-192.fd")):
+        for lib, name in zip((before, after), model_names):
             os.environ["FDSDK_LIB"] = str(lib.resolve())
             d = stack.enter_context(Detector("fast", input_long=edge, max_faces=16))
             detectors.append(d)
             models.append(
-                stack.enter_context(Mesh(ROOT / "models" / name, workers=2, detector=d))
+                stack.enter_context(
+                    Mesh(ROOT / "models" / name, workers=workers, detector=d)
+                )
             )
         previous = None
         for name, im, truth in scenes():
@@ -129,15 +131,28 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("base", type=Path)
     parser.add_argument("candidate", type=Path)
+    parser.add_argument(
+        "--single-wsp",
+        action="store_true",
+        help="Compare 6505dc1 RGB and WSP models on one thread",
+    )
     args = parser.parse_args()
+    models = (
+        ("mesh-192.fd", "mesh-192-wsp.fd")
+        if args.single_wsp
+        else ("mesh.fd", "mesh-192.fd")
+    )
+    workers = 1 if args.single_wsp else 2
     cv2.setNumThreads(1)
     print(
         json.dumps(
             dict(
+                models=models,
+                workers=workers,
                 base=digest(args.base),
                 candidate=digest(args.candidate),
                 scenes={
-                    edge: evaluate(args.base, args.candidate, edge)
+                    edge: evaluate(args.base, args.candidate, edge, models, workers)
                     for edge in (224, 320, 480)
                 },
             ),

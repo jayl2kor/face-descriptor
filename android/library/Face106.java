@@ -9,7 +9,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 
-/** One CPU detector and one two-worker mesh per sequential stream. Close after use. */
+/** One CPU stream. Single-threaded unless a second worker is requested. Close after use. */
 public final class Face106 implements AutoCloseable {
     static { System.loadLibrary("fdsdk_jni"); }
 
@@ -17,7 +17,9 @@ public final class Face106 implements AutoCloseable {
     public static final int POINTS = 106;
     public enum Yuv { NV12, NV21 }
     public enum Model {
-        FAST_192("mesh-192.fd"), STANDARD_256("mesh.fd");
+        FAST_192("mesh-192.fd"), STANDARD_256("mesh.fd"),
+        /** 128px luminance core for large faces, full 192px RGB for small faces. */
+        WSP_192("mesh-192-wsp.fd");
 
         final String file;
         Model(String file) { this.file = file; }
@@ -49,14 +51,19 @@ public final class Face106 implements AutoCloseable {
 
     private long handle;
 
-    /** Load once off the UI thread. Supported detector long edges are 224, 320 and 480. */
+    /** Load once off the UI thread. Defaults to WSP_192 on the calling thread. */
     public static Face106 open(Context context, int edge) throws IOException {
-        return open(context, edge, Model.STANDARD_256);
+        return open(context, edge, Model.WSP_192);
     }
 
     /** Choose the landmark model independently of the detector input size. */
     public static Face106 open(Context context, int edge, Model model) throws IOException {
-        return new Face106(prepareModels(context, model), edge, model);
+        return open(context, edge, model, 1);
+    }
+
+    /** workers includes the caller. One does not start an inference thread. */
+    public static Face106 open(Context context, int edge, Model model, int workers) throws IOException {
+        return new Face106(prepareModels(context, model), edge, model, workers);
     }
 
     static File prepareModels(Context context, Model model) throws IOException {
@@ -85,15 +92,20 @@ public final class Face106 implements AutoCloseable {
     }
 
     Face106(File models, int edge) throws IOException {
-        this(models, edge, Model.STANDARD_256);
+        this(models, edge, Model.WSP_192);
     }
 
     Face106(File models, int edge, Model model) throws IOException {
+        this(models, edge, model, 1);
+    }
+
+    Face106(File models, int edge, Model model, int workers) throws IOException {
+        if (workers != 1 && workers != 2) throw new IllegalArgumentException("Use 1 or 2 workers");
         if (model == null) throw new IllegalArgumentException("Missing landmark model");
-        if (edge != 224 && edge != 320 && edge != 480)
-            throw new IllegalArgumentException("Use 224, 320 or 480");
+        if (edge != 160 && edge != 224 && edge != 320 && edge != 480)
+            throw new IllegalArgumentException("Use 160, 224, 320 or 480");
         handle = create(new File(models, "yunet.fd").getAbsolutePath(),
-                        new File(models, model.file).getAbsolutePath(), edge);
+                        new File(models, model.file).getAbsolutePath(), edge, workers);
         if (handle == 0) throw new IOException("Cannot initialize FDSDK");
     }
 
@@ -157,7 +169,7 @@ public final class Face106 implements AutoCloseable {
         }
     }
 
-    private static native long create(String detector, String mesh, int edge);
+    private static native long create(String detector, String mesh, int edge, int workers);
     private static native int run(long handle, ByteBuffer data, int width, int height, int stride,
                                   int format, int rotation, long timestampUs, int[] meta,
                                   float[] boxes, float[] xy);

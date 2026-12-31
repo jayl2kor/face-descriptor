@@ -1,6 +1,6 @@
 // The caller owns one engine and one mesh per stream and keeps the source
 // image alive until this call returns. Pair the handles once, before the loop:
-// fd_mesh_create_for_engine(detector, mesh_path, 2, &mesh)
+// fd_mesh_create_for_engine(detector, mesh_path, 1, &mesh)
 // Serialize their calls and check fd_memory_bytes(detector) + fd_mesh_memory_bytes(mesh).
 #include "fdsdk.h"
 #include <chrono>

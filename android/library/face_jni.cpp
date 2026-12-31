@@ -19,8 +19,9 @@ Session* session(jlong value) {
 } // namespace
 
 extern "C" JNIEXPORT jlong JNICALL Java_org_fdsdk_Face106_create(JNIEnv* env, jclass, jstring detector,
-                                                                 jstring mesh, jint edge) {
-    if (!detector || !mesh || (edge != 224 && edge != 320 && edge != 480))
+                                                                 jstring mesh, jint edge, jint workers) {
+    if (!detector || !mesh || (workers != 1 && workers != 2) ||
+        (edge != 160 && edge != 224 && edge != 320 && edge != 480))
         return 0;
     std::unique_ptr<Session> s(new (std::nothrow) Session);
     fd_options options{};
@@ -39,7 +40,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_org_fdsdk_Face106_create(JNIEnv* env, jc
     name = env->GetStringUTFChars(mesh, nullptr);
     if (!name)
         return 0;
-    rc = fd_mesh_create_for_engine(s->detector, name, 2, &s->mesh);
+    rc = fd_mesh_create_for_engine(s->detector, name, workers, &s->mesh);
     env->ReleaseStringUTFChars(mesh, name);
     return rc == FD_OK ? reinterpret_cast<jlong>(s.release()) : 0;
 }

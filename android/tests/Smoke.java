@@ -42,6 +42,13 @@ public final class Smoke {
         }
         pixels.position(OFFSET);
         Face106.Result result = new Face106.Result();
+        for (int threads : new int[]{0, 3}) {
+            try (Face106 ignored = new Face106(models, 320, Face106.Model.WSP_192, threads)) {
+                throw new AssertionError("Invalid worker count");
+            } catch (IllegalArgumentException expected) {
+                // Expected.
+            }
+        }
         Face106 sdk = new Face106(models, 320);
         try (Face106 session = sdk) {
             session.process(pixels, WIDTH, HEIGHT, WIDTH, Face106.Yuv.NV12, 0, 0, result);
@@ -77,12 +84,14 @@ public final class Smoke {
         } catch (IllegalStateException expected) {
             // Expected.
         }
-        Replay.measure(models, input, new File(args[2]), WIDTH, 480, 2, 0, Face106.Model.STANDARD_256);
-        Replay.measure(models, input, new File(args[2] + "-192"), WIDTH, 480, 2, 0, Face106.Model.FAST_192);
+        Replay.measure(models, input, new File(args[2]), WIDTH, 480, 2, 0, Face106.Model.STANDARD_256, 2, false, 10);
+        Replay.measure(models, input, new File(args[2] + "-192"), WIDTH, 480, 2, 0, Face106.Model.FAST_192, 2, false, 10);
+        Replay.measure(models, input, new File(args[2] + "-wsp"), WIDTH, 480, 2, 0,
+                       Face106.Model.WSP_192, 1, false, 10);
         File portrait = new File(input.getParentFile(), "input-720.nv12");
         ByteBuffer frame = ByteBuffer.allocateDirect(720 * 1280 * 3 / 2);
         try (FileInputStream in = new FileInputStream(portrait);
-             Face106 session = new Face106(models, 224, Face106.Model.FAST_192)) {
+             Face106 session = new Face106(models, 224)) {
             while (frame.hasRemaining()) check(in.getChannel().read(frame) > 0);
             frame.flip();
             session.process(frame, 720, 1280, 720, Face106.Yuv.NV12, 0, 0, result);
@@ -101,10 +110,19 @@ public final class Smoke {
         }
         for (int w : new int[]{360, 720, 1080}) {
             File raw = new File(input.getParentFile(), "input-" + w + ".nv12");
-            for (int edge : new int[]{224, 320, 480}) {
+            for (int edge : new int[]{160, 224, 320, 480}) {
+                File duo = new File(input.getParentFile(), "duo-" + w + ".nv12");
+                for (boolean rgba : new boolean[]{false, true}) {
+                    File report = new File(args[2] + "-duo-" + w + "-" + edge + (rgba ? "-rgba" : ""));
+                    Replay.measure(models, duo, report, w, edge, 4, 0, Face106.Model.WSP_192, 1, rgba, 2);
+                }
                 for (Face106.Model model : Face106.Model.values()) {
                     File out = new File(args[2] + "-" + w + "-" + edge + "-" + model.name());
-                    Replay.measure(models, raw, out, w, edge, 4, 0, model);
+                    Replay.measure(models, raw, out, w, edge, 4, 0, model, 1, false, 1);
+                    if (model == Face106.Model.WSP_192) {
+                        Replay.measure(models, raw, new File(out + "-rgba"), w, edge, 4, 0, model, 1, true, 1);
+                        Replay.measure(models, raw, new File(out + "-pair"), w, edge, 4, 0, model, 2, false, 1);
+                    }
                 }
             }
         }

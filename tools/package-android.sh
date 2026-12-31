@@ -28,6 +28,12 @@ for width in 360 720 1080; do
         -i "$stage/$name/input.nv12" -vf "crop=720:1280:24:0,scale=$width:$height" \
         -c:v rawvideo -pix_fmt nv12 -f rawvideo "$stage/$name/input-$width.nv12"
     test "$(wc -c < "$stage/$name/input-$width.nv12")" -eq "$((width * height * 6))"
+    # Two different people in the same NASA photograph. Move the window
+    # horizontally so the detector and both landmark calls see fresh pixels.
+    ffmpeg -nostdin -v error -filter_threads 1 -loop 1 -i tests/data/duo.jpg \
+        -vf "crop=720:1280:10+8*abs(n-2):32,scale=$width:$height" -frames:v 4 \
+        -c:v rawvideo -pix_fmt nv12 -f rawvideo "$stage/$name/duo-$width.nv12"
+    test "$(wc -c < "$stage/$name/duo-$width.nv12")" -eq "$((width * height * 6))"
 done
 (cd "$stage" && zip -q -r "$name.zip" "$name")
 mv "$stage/$name.zip" dist/

@@ -42,6 +42,7 @@ def test_no_drop_replay_deadlines(tmp_path, expected):
     ]
     r = json.loads(subprocess.check_output(list(map(str, args))))
     assert r["processed"] == r["slots"] == 5 and r["skipped"] == 0
+    assert r["hold_frames"] == 0
     assert r["process_every_frame"] and r["mesh_calls"] == r["mesh_ok"] == 50
     assert r["budget_ms"] == 10
     assert r["paired_workspace"]

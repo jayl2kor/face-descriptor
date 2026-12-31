@@ -17,9 +17,11 @@ struct Path {
 
 extern "C" JNIEXPORT jint JNICALL Java_org_fdsdk_Replay_run(JNIEnv* env, jclass, jstring detector,
                                                             jstring mesh, jstring input, jstring output,
-                                                            jint width, jint edge, jint frames,
-                                                            jint fps) {
-    if (!detector || !mesh || !input || !output || (edge != 224 && edge != 320 && edge != 480) ||
+                                                            jint width, jint edge, jint frames, jint fps,
+                                                            jint workers, jboolean rgba, jint faces) {
+    if (!detector || !mesh || !input || !output ||
+        (width == 3840 ? faces != 10 : (faces != 1 && faces != 2)) || (workers != 1 && workers != 2) ||
+        (edge != 160 && edge != 224 && edge != 320 && edge != 480) ||
         (width != 360 && width != 720 && width != 1080 && width != 3840) || frames < 1 ||
         frames > 3600 || (fps != 0 && fps != 30))
         return 2;
@@ -55,12 +57,13 @@ extern "C" JNIEXPORT jint JNICALL Java_org_fdsdk_Replay_run(JNIEnv* env, jclass,
                           count,
                           fps == 30 ? "30" : "0",
                           "10",
-                          "2",
-                          group ? "10" : "1",
-                          "every"};
+                          workers == 1 ? "1" : "2",
+                          group ? "10" : (faces == 2 ? "2" : "1"),
+                          "every",
+                          rgba ? "rgba" : "nv12"};
     int rc;
     try {
-        rc = fd_replay(14, args, file);
+        rc = fd_replay(15, args, file);
     } catch (...) {
         rc = 3;
     }

@@ -17,6 +17,7 @@
 // compare_speed.py can load an earlier ABI-2 library with LD_LIBRARY_PATH.
 #pragma weak fd_mesh_create_for_engine
 #pragma weak fd_mesh_input_size
+#pragma weak fd_mesh_model_name
 #endif
 
 namespace {
@@ -25,6 +26,24 @@ double ms(Clock::duration duration) {
     return std::chrono::duration<double, std::milli>(duration).count();
 }
 using Row = std::array<double, 10>;
+
+// Create the packed replay input before warm-up. The measured call starts
+// with the same buffer layout as processRgba(), without camera readback.
+void rgba_frame(const uint8_t* src, uint8_t* dst, int w, int h) {
+    const auto* uv = src + size_t(w) * h;
+    auto channel = [](int x) { return uint8_t(std::clamp((x + 128) >> 8, 0, 255)); };
+    for (int y = 0; y < h; ++y) {
+        const auto* chroma = uv + (y / 2) * w;
+        for (int x = 0; x < w; ++x, dst += 4) {
+            int l = 298 * std::max(0, int(*src++) - 16);
+            int u = int(chroma[x & ~1]) - 128, v = int(chroma[x | 1]) - 128;
+            dst[0] = channel(l + 409 * v);
+            dst[1] = channel(l - 100 * u - 208 * v);
+            dst[2] = channel(l + 516 * u);
+            dst[3] = 255;
+        }
+    }
+}
 
 #if defined(__linux__) && !defined(__ANDROID__)
 // Optional Linux replay setup only. The worker inherits the second CPU at
@@ -77,17 +96,19 @@ void summarize(FILE* output, const std::vector<Row>& samples) {
 // Keep the original schedule. In every-frame mode, queued work accumulates
 // arrival latency. Otherwise count displaced slots and process the newest frame.
 int fd_replay(int argc, const char* const* argv, FILE* output) {
-    if (argc < 11 || argc > 14) {
-        std::fprintf(stderr, "Usage: fd_live_bench YUNET MESH_OR_DASH RAW_NV12 WIDTH HEIGHT MODE EDGE "
-                             "SLOTS FPS_OR_ZERO MESH_FACES [WORKERS [EXPECTED_FACES [every]]]\n");
+    if (argc < 11 || argc > 15) {
+        std::fprintf(stderr,
+                     "Usage: fd_live_bench YUNET MESH_OR_DASH RAW_NV12 WIDTH HEIGHT MODE EDGE "
+                     "SLOTS FPS_OR_ZERO MESH_FACES [WORKERS [EXPECTED_FACES [every [nv12|rgba]]]]\n");
         return 2;
     }
     const int w = std::atoi(argv[4]), h = std::atoi(argv[5]), mode = std::atoi(argv[6]),
               edge = std::atoi(argv[7]), slots = std::atoi(argv[8]), fps = std::atoi(argv[9]),
               dense = std::atoi(argv[10]), workers = argc > 11 ? std::atoi(argv[11]) : 1,
               expected = argc > 12 ? std::atoi(argv[12]) : 0;
-    const bool every = argc == 14 && !std::strcmp(argv[13], "every");
-    if ((argc == 14 && !every) || !output)
+    const bool every = argc >= 14 && !std::strcmp(argv[13], "every");
+    const bool rgba = argc == 15 && !std::strcmp(argv[14], "rgba");
+    if ((argc >= 14 && !every) || !output || (argc == 15 && !rgba && std::strcmp(argv[14], "nv12")))
         return 2;
     fd_options opt{};
     if (w < 128 || h < 128 || w > 16384 || h > 16384 || ((w | h) & 1) ||
@@ -96,6 +117,8 @@ int fd_replay(int argc, const char* const* argv, FILE* output) {
         expected < 0 || expected > dense)
         return 2;
     opt.input_long = edge;
+    if (every && dense)
+        opt.hold_frames = 0; // Match the Android 106-point API on missed detections.
     size_t luma = size_t(w) * h, size = luma + luma / 2;
     std::ifstream file(argv[3], std::ios::binary | std::ios::ate);
     if (!file)
@@ -104,9 +127,19 @@ int fd_replay(int argc, const char* const* argv, FILE* output) {
     if (bytes <= 0 || size_t(bytes) % size || size_t(bytes) > 512 * 1024 * 1024)
         return 2;
     const int frames = int(size_t(bytes) / size);
-    std::vector<uint8_t> pixels(static_cast<size_t>(bytes));
+    const size_t stride = rgba ? 4 * luma : size;
+    if (stride > size_t(512 * 1024 * 1024) / frames)
+        return 2;
+    std::vector<uint8_t> pixels(stride * frames);
     file.seekg(0);
-    if (!file.read(reinterpret_cast<char*>(pixels.data()), bytes))
+    if (rgba) {
+        std::vector<uint8_t> input(size);
+        for (int i = 0; i < frames; ++i) {
+            if (!file.read(reinterpret_cast<char*>(input.data()), size))
+                return 2;
+            rgba_frame(input.data(), pixels.data() + stride * i, w, h);
+        }
+    } else if (!file.read(reinterpret_cast<char*>(pixels.data()), bytes))
         return 2;
     fd_engine* detector = nullptr;
     const auto init = Clock::now();
@@ -139,6 +172,7 @@ int fd_replay(int argc, const char* const* argv, FILE* output) {
     samples.reserve(slots);
     int dropped = 0, late = 0, low = FD_CAPACITY, high = 0, predicted = 0, overflow = 0;
     int mesh_calls = 0, mesh_ok = 0, extra = 0;
+    int within_5400 = 0, within_6400 = 0;
     int complete = 0, passed = 0, over = 0, wall_over = 0;
     int passed10 = 0, over10 = 0, wall_over10 = 0;
     int landmarks_passed = 0, landmarks_over = 0;
@@ -171,8 +205,13 @@ int fd_replay(int argc, const char* const* argv, FILE* output) {
             if (i == slots)
                 break;
         }
-        auto* base = pixels.data() + size * ((i >= 0 ? i : i + warmup) % frames);
-        fd_image image{{base, base + luma, nullptr}, {w, w, 0}, w, h, FD_NV12, 0};
+        auto* base = pixels.data() + stride * ((i >= 0 ? i : i + warmup) % frames);
+        fd_image image{{base, rgba ? nullptr : base + luma, nullptr},
+                       {rgba ? w * 4 : w, rgba ? 0 : w, 0},
+                       w,
+                       h,
+                       rgba ? FD_RGBA : FD_NV12,
+                       0};
         const auto begin = Clock::now();
         if (fd_process(detector, &image, 1000000LL * (i < 0 ? i + warmup : i) / rate, &r) != FD_OK)
             return 4;
@@ -210,6 +249,8 @@ int fd_replay(int argc, const char* const* argv, FILE* output) {
         landmarks_passed += full && mesh_timely;
         landmarks_over += dense && !mesh_timely;
         complete += full;
+        within_5400 += full && finish - begin <= std::chrono::microseconds(5400);
+        within_6400 += full && finish - begin <= std::chrono::microseconds(6400);
         passed += full && timely;
         over += !timely;
         wall_over += finish - begin > std::chrono::milliseconds(5);
@@ -267,14 +308,25 @@ int fd_replay(int argc, const char* const* argv, FILE* output) {
                  "\"wall_over_10ms\":%d,\"arrival_over_10ms\":%d,\"all_106_within_10ms\":%d",
                  workers, expected, first_call_ms, wall_over, over, complete, passed, slots - passed10,
                  setup_ms, wall_over10, over10, passed10);
-    std::fprintf(output, ",\"process_every_frame\":%s", every ? "true" : "false");
+    std::fprintf(output, ",\"process_every_frame\":%s,\"hold_frames\":%d", every ? "true" : "false",
+                 opt.hold_frames);
 #if defined(__linux__) && !defined(__ANDROID__)
     // Released ABI-2 libraries before the 192px model had only 256px.
     const int mesh_side = fd_mesh_input_size ? fd_mesh_input_size(raw) : (raw ? 256 : 0);
+    const char* model = fd_mesh_model_name ? fd_mesh_model_name(raw)
+                        : !raw             ? "none"
+                        : mesh_side == 192 ? "FAST_192"
+                                           : "STANDARD_256";
 #else
     const int mesh_side = fd_mesh_input_size(raw);
+    const char* model = fd_mesh_model_name(raw);
 #endif
-    std::fprintf(output, ",\"landmark_input\":%d", mesh_side);
+    std::fprintf(output,
+                 ",\"landmark_input\":%d,\"landmark_model\":\"%s\",\"input_format\":\"%s\","
+                 "\"all_106_wall_within_5400us\":%d,\"all_106_wall_within_6400us\":%d,"
+                 "\"process_cpu_ms_per_frame\":%.6f",
+                 mesh_side, model, rgba ? "RGBA" : "NV12", within_5400, within_6400,
+                 cpu_ms / samples.size());
 #if defined(__linux__) && !defined(__ANDROID__)
     std::fprintf(output, ",\"pinned_caller\":%d,\"pinned_worker\":%d", cores.caller, cores.worker);
 #endif
