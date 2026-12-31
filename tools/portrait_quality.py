@@ -1,22 +1,23 @@
 """Measure the 9:16 detector's size sensitivity on the bundled portrait."""
 
+import argparse
 import json
 
 import cv2
 import numpy as np
 
-from fdsdk import Detector, Mesh
+from fdsdk import Detector, Mesh, ROOT
 from fdsdk.fixtures import portrait
 from fdsdk.metrics import match
 from compare_106 import planes
 
 
-def probe(width, edge):
+def probe(width, edge, model="mesh.fd"):
     height = width * 16 // 9
     source = portrait()[16:208, 128:320]
     rows = []
     with Detector("fast", input_long=edge, hold_frames=0) as detector:
-        with Mesh(workers=2, detector=detector) as mesh:
+        with Mesh(ROOT / "models" / model, workers=2, detector=detector) as mesh:
             for fraction in (5, 8, 10, 12, 15, 20, 30, 40, 48):
                 side = round(width * fraction / 100)
                 patch = cv2.resize(source, (2 * side, 2 * side))
@@ -56,10 +57,20 @@ def probe(width, edge):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--model", choices=("mesh.fd", "mesh-192.fd"), default="mesh.fd"
+    )
+    args = parser.parse_args()
     cv2.setNumThreads(1)
     print(
         json.dumps(
-            [row for w in (720, 1080) for e in (224, 320, 480) for row in probe(w, e)],
+            [
+                row
+                for w in (720, 1080)
+                for e in (224, 320, 480)
+                for row in probe(w, e, args.model)
+            ],
             indent=2,
         )
     )
