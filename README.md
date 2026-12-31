@@ -4,21 +4,21 @@
 
 ## 갤럭시에서 바로 써 보기
 
-**[갤럭시 테스트 APK 다운로드](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.5/fdsdk-galaxy-arm64.apk)** · [배포 파일 전체](https://github.com/jayl2kor/face-descriptor/releases/tag/v0.1.0-android.5) · [SHA-256 확인](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.5/SHA256SUMS.txt)
+**[갤럭시 테스트 APK 다운로드](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.6/fdsdk-galaxy-arm64.apk)** · [배포 파일 전체](https://github.com/jayl2kor/face-descriptor/releases/tag/v0.1.0-android.6) · [SHA-256 확인](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.6/SHA256SUMS.txt)
 
 Android 7.0 이상, 64비트 ARM 앱을 지원하는 기기용이다. APK는 테스트 인증서로 서명했다. [설치 방법과 Kotlin 예제](docs/android-106.md)를 참고한다.
 
 1. 갤럭시에서 APK를 설치한 뒤 **FDSDK 106**을 연다. 확대된 얼굴에 검출 상자와 106점이 표시된다. 사진을 누르면 전체 사진과 얼굴별 확대 화면을 번갈아 볼 수 있다.
 2. **사진 선택**으로 기기의 사진을 확인한다. 최대 10명을 처리한다. 앱은 카메라, 전체 사진 접근, 인터넷 권한을 요청하지 않는다.
-3. **검출과 106점 성능 측정**의 기본값은 720×1280, 1명, 검출 긴 변 96px, **106점 112px · 근거리**, CPU 1스레드, NV12, 600프레임·30fps다. 2명 입력과 RGBA도 선택할 수 있다. **측정 시작**을 누르면 호출 평균과 P95, 얼굴 위치, 106점, 전원 처리 수, 앱 CPU와 SDK 메모리가 표시된다. **측정 JSON 공유**로 결과를 내보낼 수 있다.
+3. **검출과 106점 성능 측정**의 기본값은 720×1280, 1명, 검출 긴 변 96px, **106점 80px · 고속**, CPU 1스레드, NV12, 600프레임·30fps다. 2명 입력과 RGBA도 선택할 수 있다. **측정 시작**을 누르면 호출 평균과 P95, 얼굴 위치, 106점, 전원 처리 수, 앱 CPU와 SDK 메모리가 표시된다. **전원 106점 3ms 이내**가 600/600이고 **106점 3ms · SDK 4MB**에 통과가 표시되는지 확인한다. **측정 JSON 공유**로 결과를 내보낼 수 있다.
 
-가까운 1~2명이 주로 나오는 영상에는 `Face106.open(context, 96)`을 사용한다. 원본을 그대로 넣으면 9:16 영상의 검출 입력은 패딩을 포함해 64×96이 된다. 얼굴을 못 찾거나 직전 프레임에 보인 얼굴이 사라지면 같은 프레임을 128×224로 다시 검사한다. 106점은 검출된 인원 모두에 대해 원본에서 매번 계산한다. GPU와 NPU는 쓰지 않는다.
+가까운 1~2명이 주로 나오는 영상에는 `Face106.open(context, 96)`을 사용한다. 이 호출은 기본 모델로 `LITE_80`을 사용한다. 이전 112px 설정은 `Face106.open(context, 96, Face106.Model.NEAR_112, 1)`로 선택한다. 원본을 그대로 넣으면 9:16 영상의 검출 입력은 패딩을 포함해 64×96이 된다. 얼굴을 못 찾거나 직전 프레임에 보인 얼굴이 사라지면 같은 프레임을 128×224로 다시 검사한다. 106점은 검출된 인원 모두에 대해 원본에서 매번 계산한다. GPU와 NPU는 쓰지 않는다.
 
 **작은 얼굴이 들어오거나 눈과 윤곽이 흔들리면** `Face106.open(context, 224, Face106.Model.WSP_192, 1)`을 비교한다. 새로 들어온 작은 두 번째 얼굴은 근거리 설정에서 놓칠 수 있다. 더 작은 얼굴에는 320·480을 권한다. 96 이외의 두 인자 호출은 이제 WSP와 CPU 1스레드가 기본이다. 이전 기본 조합은 `Face106.open(context, 224, Face106.Model.STANDARD_256, 2)`로 선택한다.
 
-![720p ARM64 출력의 106점. 왼쪽은 한 명, 가운데와 오른쪽은 두 명 영상의 각 얼굴](benchmarks/single/near.jpg)
+![720p ARM64 LITE_80 출력의 106점. 왼쪽은 한 명, 가운데와 오른쪽은 두 명 영상의 각 얼굴](benchmarks/lite/preview.jpg)
 
-[최신 싱글코어 측정](docs/21-single-kernels.md) · [106점 모델별 품질 비교](docs/19-single-106.md) · [BytePlus 사양과 관련 논문 조사](docs/20-mobile-references.md) · [검출 크기별 시험](docs/17-portrait-106.md)
+[106점 3ms 측정과 큰 얼굴 검증](docs/22-lite-106.md) · [이전 싱글코어 측정](docs/21-single-kernels.md) · [106점 모델별 품질 비교](docs/19-single-106.md) · [BytePlus 사양과 관련 논문 조사](docs/20-mobile-references.md) · [검출 크기별 시험](docs/17-portrait-106.md)
 
 <p>
   <img src="docs/images/android-106.png" width="254" alt="기본 샘플 얼굴에 106점을 표시한 확대 화면">
@@ -28,24 +28,28 @@ Android 7.0 이상, 64비트 ARM 앱을 지원하는 기기용이다. APK는 테
 
 | 용도 | 다운로드 | 포함 내용 |
 | --- | --- | --- |
-| 갤럭시에서 설치 후 확인 | [APK](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.5/fdsdk-galaxy-arm64.apk) | 사진 106점 표시와 360p·720p·1080p·4K 측정 |
-| Kotlin·Java 앱 연동 | [AAR](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.5/fdsdk-android-arm64.aar) | `org.fdsdk.Face106`, JNI, ARM64 라이브러리, 모델 |
-| C·C++ 연동 및 ADB 측정 | [네이티브 ZIP](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.5/fdsdk-android-arm64-106.zip) | 헤더, 공유 라이브러리, 모델, 예제, NV12 입력 7종, 일괄 측정 도구 |
+| 갤럭시에서 설치 후 확인 | [APK](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.6/fdsdk-galaxy-arm64.apk) | 사진 106점 표시와 360p·720p·1080p·4K 측정 |
+| Kotlin·Java 앱 연동 | [AAR](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.6/fdsdk-android-arm64.aar) | `org.fdsdk.Face106`, JNI, ARM64 라이브러리, 모델 |
+| C·C++ 연동 및 ADB 측정 | [네이티브 ZIP](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.6/fdsdk-android-arm64-106.zip) | 헤더, 공유 라이브러리, 모델, 예제, NV12 입력 7종, 일괄 측정 도구 |
 
 ## 성능과 검증 범위
 
-**직전 시험판 대비 PC 싱글코어에서 720p·1080p의 검출과 106점 합산 시간이 약 10% 줄었다.** 두 버전 모두 검출 긴 변 96px, NEAR_112, NV12를 사용했다. 연속으로 600프레임씩 네 번 처리하고 각 실행의 P50 중 중앙값을 표에 담았다.
+**PC 싱글코어에서 720p·1080p의 전원 106점 계산 시간이 직전 시험판보다 49~50% 줄었다.** 두 명일 때는 두 얼굴의 점 212개를 모두 구한 시간이다. 96px 검출, NV12, 600프레임씩 네 번 연속 처리한 P50의 중앙값이다.
 
-| 원본 | 인원 | Android .4 소스 | Android .5 소스 | 단축 |
+| 원본 | 인원 | .5 전원 106점 (112px) | .6 전원 106점 (80px) | .6 검출 포함 |
 | --- | ---: | ---: | ---: | ---: |
-| 720×1280 | 1 | 0.359ms | 0.324ms | 9.6% |
-| 720×1280 | 2 | 0.618ms | 0.556ms | 10.0% |
-| 1080×1920 | 1 | 0.365ms | 0.328ms | 10.1% |
-| 1080×1920 | 2 | 0.627ms | 0.561ms | 10.5% |
+| 720×1280 | 1 | 0.234ms | 0.118ms | 0.207ms |
+| 720×1280 | 2 | 0.466ms | 0.234ms | 0.323ms |
+| 1080×1920 | 1 | 0.236ms | 0.119ms | 0.211ms |
+| 1080×1920 | 2 | 0.468ms | 0.235ms | 0.327ms |
 
-[측정 조건과 30fps 결과, ARM64 비교](docs/21-single-kernels.md) · [이전 모델 비교](docs/19-single-106.md) · [이전 2스레드 비교](docs/18-fast-106.md)
+**Galaxy S10 실기기의 3ms 달성 여부와 CPU 사용률은 미측정이다.** PC에서 검출 96px로 연속 28,800회와 30fps 3,600회 모두 전원 106점을 3ms 이내에 구했다. 검출 224·320·480px 추가 시험에서는 10,800회 중 1080p 224px 2명 한 번이 4.776ms였다. 같은 입력과 설정으로 6,000회 재측정한 최대는 0.477ms였다. 검출 시간은 3ms 판정에서 제외한다. ARM64의 96px + LITE_80 설정에서 네이티브 SDK 할당량은 약 1.71~1.91MB다. 앱, 코드, 영상 버퍼는 별도다.
 
-**Galaxy S10에서 새 버전의 속도와 앱 CPU 사용률은 미측정이다.** APK에서 5.4ms와 6.4ms 이내에 검출 전원의 106점이 나온 호출 수를 확인할 수 있다. 지원되는 ARM64 CPU에서 NEON FP16, 나머지에서는 NEON FP32를 사용한다. 96px + NEAR의 네이티브 SDK 할당량은 ARM64 기능 시험에서 약 1.76~2.00MB였다. 앱, 코드와 영상 버퍼는 별도다. [S10 측정과 Kotlin 예제](docs/android-106.md)
+**큰 얼굴은 어떻게 나오는가?** ARM64 기능 시험에서 영상 폭의 60·75·90%를 차지하는 얼굴 288건과 일부가 잘린 128건 모두 106점을 반환했다. 첫 예처럼 기울어진 얼굴의 눈 위치가 어긋날 수 있으며, 화면 밖으로 나간 점은 추정값이다. 민트색은 얼굴 104점, 주황색은 홍채 중심 두 점이다.
+
+![720p ARM64에서 큰 얼굴과 화면 경계에 걸친 얼굴의 106점 출력](benchmarks/lite/large.jpg)
+
+[측정 원본과 106점 위치 비교](docs/22-lite-106.md) · [S10 측정과 Kotlin 예제](docs/android-106.md) · [이전 모델 비교](docs/19-single-106.md)
 
 [이전 4K CPU 2코어 성능 보고서 다운로드](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.1/fdsdk-106-report.html) · 샘플 사진과 검출 크기별 측정 결과를 포함한다. 내려받은 HTML 파일을 브라우저에서 열면 된다.
 
@@ -66,7 +70,7 @@ ctest --test-dir build -C Release --output-on-failure
 cmake --install build --config Release --prefix "$PWD/dist/local"
 ```
 
-[헤더](include/fdsdk.h)와 [가림 예제](examples/redact.c)는 C 프로젝트에서 바로 쓸 수 있다. 검출에는 `models/yunet.fd`만 필요하다. 106점은 `models/mesh-112.fd`(근거리), `models/mesh-192-wsp.fd`(가변 휘도·RGB), `models/mesh-192.fd`(RGB) 중 하나를 추가로 연다. 106·240·280점 공용 모델은 `models/mesh.fd`다. 배포할 때 [원본 모델 고지](models/NOTICE.md)와 각 라이선스를 포함한다.
+[헤더](include/fdsdk.h)와 [가림 예제](examples/redact.c)는 C 프로젝트에서 바로 쓸 수 있다. 검출에는 `models/yunet.fd`만 필요하다. 106점은 `models/mesh-80.fd`(고속), `models/mesh-112.fd`(근거리), `models/mesh-192-wsp.fd`(가변 휘도·RGB), `models/mesh-192.fd`(RGB) 중 하나를 추가로 연다. 106·240·280점 공용 모델은 `models/mesh.fd`다. 배포할 때 [원본 모델 고지](models/NOTICE.md)와 각 라이선스를 포함한다.
 
 ### Python과 명령행 예제
 
