@@ -12,7 +12,7 @@
         }                                                                                               \
     } while (0)
 int main(int argc, char** argv) {
-    CHECK(argc == 3 && fd_abi_version() == FD_ABI_VERSION);
+    CHECK((argc == 3 || argc == 4) && fd_abi_version() == FD_ABI_VERSION);
     fd_options opt;
     fd_engine* engine = NULL;
     fd_result r;
@@ -53,6 +53,7 @@ int main(int argc, char** argv) {
     fd_destroy(engine);
     fd_mesh* mesh = NULL;
     CHECK(fd_mesh_create(argv[2], &mesh) == FD_OK);
+    CHECK(fd_mesh_input_size(mesh) == 256 && fd_mesh_input_size(NULL) == 0);
     fd_face face = {0};
     fd_landmark_result lm;
     CHECK(fd_landmarks(mesh, &im, &face, 280, &lm) == FD_INVALID);
@@ -105,6 +106,27 @@ int main(int argc, char** argv) {
     CHECK(fd_landmarks_batch(mesh, &im, observations, 2, 280, batch) == FD_OK);
     CHECK(batch[0].presence == lm.presence && batch[1].presence == lm.presence);
     fd_mesh_destroy(mesh);
+    if (argc == 4) {
+        CHECK(fd_create(argv[1], &opt, &engine) == FD_OK);
+        CHECK(fd_mesh_create_for_engine(engine, argv[3], 2, &mesh) == FD_OK);
+        CHECK(fd_mesh_input_size(mesh) == 192);
+        im.height = 360;
+        const size_t bytes = fd_memory_bytes(engine) + fd_mesh_memory_bytes(mesh);
+        CHECK(bytes <= 4000000);
+        CHECK(fd_landmarks(mesh, &im, &face, 240, &lm) == FD_INVALID);
+        CHECK(fd_landmarks_batch(mesh, &im, observations, 2, 280, batch) == FD_INVALID);
+        for (int angle = 0; angle < 360; angle += 90) {
+            im.rotation = angle;
+            CHECK(fd_detect(engine, &im, &r) == FD_OK);
+            CHECK(fd_landmarks(mesh, &im, &face, 106, &lm) == FD_OK);
+            CHECK(fd_landmarks_batch(mesh, &im, observations, 2, 106, batch) == FD_OK);
+            CHECK(batch[0].presence == lm.presence && batch[1].presence == lm.presence);
+            CHECK(fd_memory_bytes(engine) + fd_mesh_memory_bytes(mesh) == bytes);
+        }
+        printf("paired_192_bytes=%zu\n", bytes);
+        fd_mesh_destroy(mesh);
+        fd_destroy(engine);
+    }
     free(data);
     return 0;
 }

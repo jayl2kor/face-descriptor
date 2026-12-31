@@ -90,7 +90,7 @@ class PairBarrier {
         }
         // Most bands complete within a short spin. If the other thread is
         // descheduled, park until it arrives instead of burning the core.
-        for (int i = 0; i < 1024; ++i)
+        for (int i = 0; i < 8192; ++i)
             if (arrivals.load(std::memory_order_acquire) != ticket + 1)
                 return;
         std::unique_lock<std::mutex> lock(mutex);

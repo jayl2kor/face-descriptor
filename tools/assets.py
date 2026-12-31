@@ -48,6 +48,11 @@ ASSETS = {
         "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
         "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
     ),
+    "attention": (
+        ".cache/face_landmark_with_attention.tflite",
+        "https://storage.googleapis.com/mediapipe-assets/face_landmark_with_attention.tflite",
+        "883b7411747bac657c30c462d305d312e9dec6adbf8b85e2f5d8d722fca9455d",
+    ),
 }
 
 

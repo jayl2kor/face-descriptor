@@ -1,4 +1,4 @@
-#include "mesh_features.h"
+#include "attention.h"
 #include "yunet_layers.h"
 
 namespace fd {
@@ -46,7 +46,7 @@ Heads half_detector(RemainingRows& input, const uint16_t* weights, float* memory
             narrow(rgb, pixels + i * quarter, quarter);
             part.window.top -= height / 4;
         }
-        const auto* next = Layers::backbone(pixels, weights, w, height, nullptr);
+        const auto* next = Layers::stem(pixels, weights, w, height, nullptr);
         Layers::finish_bands(a, stride * 2, next, w, h, {lane, &barrier});
     });
     input.elapsed_ms = std::max(prep[0], prep[1]);
@@ -62,8 +62,8 @@ Heads half_detector(RemainingRows& input, const uint16_t* weights, float* memory
 namespace fd::mesh {
 void crop(const fd_image& im, const Roi& roi, uint16_t* dst, int begin, int end) {
     // Preserve the input sampling and BT.601 rounding of the float path.
-    constexpr int row = 256 * 3;
-    alignas(64) float pixels[3 * row];
+    const int row = roi.side * 3;
+    alignas(64) float pixels[3 * 256 * 3];
     assert(end - begin <= 3);
     crop(im, roi, pixels, begin, end);
     narrow(pixels, dst, (end - begin) * row);
@@ -82,5 +82,10 @@ void half_features(const fd_image& im, const Roi& roi, float* work, const uint16
         Features<uint16_t>::stage<128, 128>(a, a + 16 * 16 * 128, side, 5, m);
     assert(m == tail + 3 * last_stage_count);
     expand(a, work, output);
+}
+
+void attention::run_half(const fd_image& im, const Roi& roi, fd_landmark_result& out, float* work,
+                         const uint16_t* weights, const uint16_t* tail, Workers* pair) {
+    Network<uint16_t>::run(im, roi, out, reinterpret_cast<uint16_t*>(work), weights, tail, pair);
 }
 } // namespace fd::mesh

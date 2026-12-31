@@ -87,8 +87,9 @@ typedef struct {
     int32_t count, pose_valid;
 } fd_landmark_result;
 
-/* Optional Face Mesh V2 module. Output ordering is defined in landmark-map.csv.
- * Only pass a face from this exact image. Request 106, 240 or 280 points. Low presence returns count=0.
+/* Optional landmarks. Output ordering is defined in landmark-map.csv.
+ * Only pass a face from this exact image. Low presence returns count=0.
+ * mesh.fd supports 106/240/280 points. mesh-192.fd supports only 106.
  * Pose degrees are approximate, in the source camera frame. */
 int fd_mesh_create(const char* model_path, fd_mesh** out);
 /* Optional fixed-size batch executor. Workers includes the calling thread.
@@ -100,6 +101,8 @@ int fd_mesh_create_workers(const char* model_path, int workers, fd_mesh** out);
  * Sum both byte queries to get the combined model and workspace allocation. */
 int fd_mesh_create_for_engine(fd_engine* engine, const char* model_path, int workers, fd_mesh** out);
 void fd_mesh_destroy(fd_mesh* mesh);
+/* Square landmark input side in pixels, or zero for a null handle. */
+int fd_mesh_input_size(const fd_mesh* mesh);
 size_t fd_mesh_memory_bytes(const fd_mesh* mesh);
 int fd_landmarks(fd_mesh* mesh, const fd_image* image, const fd_face* face, int count,
                  fd_landmark_result* out);

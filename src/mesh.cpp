@@ -1,5 +1,5 @@
 #include "arm_features.h"
-#include "mesh_features.h"
+#include "attention.h"
 #include "model_io.h"
 #include "pixel_batch.h"
 
@@ -19,16 +19,13 @@ constexpr size_t head_offset = hot_count + 3 * last_stage_count;
 static_assert(head_offset + 567 * 513 == params);
 constexpr float degrees = 57.295779513f;
 
-bool unpack(const char* path, float* hot, uint16_t* half, uint16_t* tail) {
-    fd::ModelReader model(path);
-    constexpr size_t count = params - hot_count;
+bool unpack(fd::ModelReader& model, float* hot, uint16_t* half, uint16_t* tail, size_t weights,
+            size_t count) {
     const auto finite = [](uint16_t x) { return (x & 0x7c00) != 0x7c00; };
-    if (!model.type("FDM20002"))
-        return false;
     if (half) {
-        if (!model.read(half, hot_count * sizeof(*half)) || !std::all_of(half, half + hot_count, finite))
+        if (!model.read(half, weights * sizeof(*half)) || !std::all_of(half, half + weights, finite))
             return false;
-    } else if (!model.half(hot, hot_count))
+    } else if (!model.half(hot, weights))
         return false;
     return model.read(tail, count * sizeof(*tail)) && model.complete() &&
            std::all_of(tail, tail + count, finite);
@@ -105,10 +102,10 @@ void crop_pixels(const fd_image& im, const Roi& roi, float* dst, int begin, int 
     using namespace fd::pixel_batch;
     F index{};
     for (int i = 0; i < width; ++i)
-        index[i] = i - 127.5f;
+        index[i] = i - (roi.side * 0.5f - 0.5f);
     for (int y = begin; y < end; ++y) {
-        const float v = y - 127.5f;
-        for (int x = 0; x < 256; x += width, dst += 3 * width) {
+        const float v = y - (roi.side * 0.5f - 0.5f);
+        for (int x = 0; x < roi.side; x += width, dst += 3 * width) {
             const F u = index + float(x);
             crop_group<format>(im, roi.cx + roi.scale * (u * roi.cosine - v * roi.sine),
                                roi.cy + roi.scale * (u * roi.sine + v * roi.cosine), dst);
@@ -142,7 +139,7 @@ void crop(const fd_image& source, const Roi& roi, float* dst, int begin, int end
     // The eye vector already includes sensor orientation.
     im.rotation = 0;
     for (int y = begin; y < end; ++y) {
-        for (int x = 0; x < 256; ++x, dst += 3) {
+        for (int x = 0; x < roi.side; ++x, dst += 3) {
             float u, v;
             roi.project(x + 0.5f, y + 0.5f, u, v);
             u = std::clamp(u - 0.5f, 0.f, float(im.width - 1));
@@ -202,7 +199,10 @@ using namespace fd::mesh;
 struct fd_mesh {
     std::unique_ptr<float[]> weights;
     std::unique_ptr<uint16_t[]> half;
-    alignas(64) uint16_t tail[params - hot_count];
+    std::unique_ptr<uint16_t[]> tail;
+    bool compact = false;
+    size_t weights_count() const { return compact ? attention::features : hot_count; }
+    size_t tail_count() const { return compact ? attention::outputs : params - hot_count; }
     std::shared_ptr<fd::Arena> arena;
     std::unique_ptr<fd::Workers> pool;
     ~fd_mesh() {
@@ -219,7 +219,7 @@ struct fd_mesh {
         constexpr size_t small_plane = 16 * 16 * 128;
         constexpr size_t offset = small_plane + 8 * 8 * 64;
         static_assert(offset + last_stage_count <= workspace_floats);
-        const uint16_t* src = tail;
+        const uint16_t* src = tail.get();
         for (int side : {8, 4, 2}) {
             widen(src, a + offset, last_stage_count);
             const float* m = a + offset;
@@ -227,7 +227,7 @@ struct fd_mesh {
             assert(m == a + offset + last_stage_count);
             src += last_stage_count;
         }
-        assert(src == tail + head_offset - hot_count);
+        assert(src == tail.get() + head_offset - hot_count);
     }
 
     void forward(const fd_image& image, const Roi& roi, int count, fd_landmark_result& out, float* a,
@@ -235,12 +235,12 @@ struct fd_mesh {
         auto* pair = split ? pool.get() : nullptr;
 #ifdef FD_ARM_FP16
         if (half)
-            half_features(image, roi, a, half.get(), tail, pair);
+            half_features(image, roi, a, half.get(), tail.get(), pair);
         else
 #endif
             float_features(image, roi, a, pair);
         // Keep the presence, landmark and pose regressions in FP32.
-        const uint16_t* src = tail + head_offset - hot_count;
+        const uint16_t* src = tail.get() + head_offset - hot_count;
         widen(src, a + 512, 513 + 566);
         const float* m = a + 512;
         out.presence = 1.f / (1.f + std::exp(-dense(a, m + 1, m[0])));
@@ -270,9 +270,31 @@ struct fd_mesh {
     void evaluate(const fd_image& image, const fd_face& f, int count, fd_landmark_result& out,
                   float* scratch, bool single = false) const {
         const float angle = std::atan2(f.points[3] - f.points[1], f.points[2] - f.points[0]);
-        Roi roi{f.x + f.width / 2, f.y + f.height / 2, 1.5f * std::max(f.width, f.height) / 256,
-                std::cos(angle), std::sin(angle)};
-        forward(image, roi, count, out, scratch, single && pool && pool->pair());
+        const int side = compact ? 192 : 256;
+        Roi roi{f.x + f.width / 2, f.y + f.height / 2, 1.5f * std::max(f.width, f.height) / side,
+                std::cos(angle),   std::sin(angle),    side};
+        const bool split = single && pool && pool->pair();
+        if (compact) {
+            auto* pair = split ? pool.get() : nullptr;
+            auto infer = [&] {
+#ifdef FD_ARM_FP16
+                if (half)
+                    return attention::run_half(image, roi, out, scratch, half.get(), tail.get(), pair);
+#endif
+                attention::Network<float>::run(image, roi, out, scratch, weights.get(), tail.get(),
+                                                pair);
+            };
+            infer();
+            // When the source is already being enlarged, background can
+            // dominate a small detection. Retry once with less context and
+            // the same presence threshold. Do not alter accepted coordinates.
+            if (!out.count && roi.scale < 1.f) {
+                roi.scale = 1.15f * std::max(f.width, f.height) / side;
+                infer();
+            }
+            return;
+        }
+        forward(image, roi, count, out, scratch, split);
     }
 };
 
@@ -299,11 +321,17 @@ static int create_mesh(fd_engine* engine, const char* path, int workers, fd_mesh
         return FD_INVALID;
     try {
         std::unique_ptr<fd_mesh> mesh(new fd_mesh);
+        fd::ModelReader model(path);
+        mesh->compact = model.type("FDMA0106");
+        if (!mesh->compact && !model.type("FDM20002"))
+            return FD_MODEL_ERROR;
+        mesh->tail.reset(new uint16_t[mesh->tail_count()]);
         if (fd::use_half())
-            mesh->half.reset(new uint16_t[hot_count]);
+            mesh->half.reset(new uint16_t[mesh->weights_count()]);
         else
-            mesh->weights.reset(new float[hot_count]);
-        if (!unpack(path, mesh->weights.get(), mesh->half.get(), mesh->tail))
+            mesh->weights.reset(new float[mesh->weights_count()]);
+        if (!unpack(model, mesh->weights.get(), mesh->half.get(), mesh->tail.get(),
+                    mesh->weights_count(), mesh->tail_count()))
             return FD_MODEL_ERROR;
         const size_t needed = workspace_floats * workers;
         mesh->arena =
@@ -340,19 +368,24 @@ int fd_mesh_create_for_engine(fd_engine* engine, const char* path, int workers, 
 void fd_mesh_destroy(fd_mesh* mesh) {
     delete mesh;
 }
+int fd_mesh_input_size(const fd_mesh* mesh) {
+    return mesh ? (mesh->compact ? 192 : 256) : 0;
+}
 size_t fd_mesh_memory_bytes(const fd_mesh* mesh) {
     if (!mesh)
         return 0;
     const auto* p = mesh->pool.get();
-    const size_t hot = hot_count * (mesh->half ? sizeof(uint16_t) : sizeof(float));
-    return sizeof(fd_mesh) + hot + mesh->arena->bytes() + (p ? p->bytes() : 0);
+    const size_t hot = mesh->weights_count() * (mesh->half ? sizeof(uint16_t) : sizeof(float));
+    return sizeof(fd_mesh) + hot + mesh->tail_count() * sizeof(uint16_t) + mesh->arena->bytes() +
+           (p ? p->bytes() : 0);
 }
 int fd_landmarks(fd_mesh* mesh, const fd_image* im, const fd_face* f, int count,
                  fd_landmark_result* out) {
     if (!out)
         return FD_INVALID;
     *out = {};
-    if (!mesh || !im || !f || !fd::valid_image(*im) || !valid_count(count) || !valid_face(*f, *im))
+    if (!mesh || !im || !f || !fd::valid_image(*im) || !valid_count(count) ||
+        (mesh->compact && count != 106) || !valid_face(*f, *im))
         return FD_INVALID;
     mesh->evaluate(*im, *f, count, *out, mesh->workspace(), true);
     return FD_OK;
@@ -363,7 +396,8 @@ int fd_landmarks_batch(fd_mesh* mesh, const fd_image* im, const fd_face* faces, 
         return FD_INVALID;
     if (n)
         std::fill_n(out, n, fd_landmark_result{});
-    if (!mesh || !im || !fd::valid_image(*im) || !valid_count(count) || (n && !faces))
+    if (!mesh || !im || !fd::valid_image(*im) || !valid_count(count) ||
+        (mesh->compact && count != 106) || (n && !faces))
         return FD_INVALID;
     for (int i = 0; i < n; ++i)
         if (faces[i].source == FD_PREDICTED || !valid_face(faces[i], *im))

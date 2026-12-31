@@ -13,9 +13,10 @@ constexpr size_t workspace_floats = plane64 + 32 * 32 * 32;
 
 struct Roi {
     float cx, cy, scale, cosine, sine;
+    int side = 256;
     void project(float u, float v, float& x, float& y) const {
-        x = cx + scale * ((u - 128) * cosine - (v - 128) * sine);
-        y = cy + scale * ((u - 128) * sine + (v - 128) * cosine);
+        x = cx + scale * ((u - 0.5f * side) * cosine - (v - 0.5f * side) * sine);
+        y = cy + scale * ((u - 0.5f * side) * sine + (v - 0.5f * side) * cosine);
     }
 };
 

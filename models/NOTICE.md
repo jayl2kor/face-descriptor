@@ -10,6 +10,15 @@
 
 **수정 내역**. Face Landmarker task에서 점 좌표 모델만 추출했다. 출력 중 얼굴 존재 점수, 280개 점의 xy와 자세 계산용 깊이 6개를 남기고 가중치를 재배열했다. 앞 106개 또는 240개만 요청할 수 있다. 표면 점을 고를 때 중립 표준 모델의 정점 간 거리를 썼다. 이 순서는 FDSDK에서 정의했으며 다른 SDK와 번호 호환을 보증하지 않는다. 외부 SDK의 실행기나 상용 가중치를 포함하지 않는다.
 
+### 192px 고속 106점 모델
+
+`mesh-192.fd`의 원본은 Google과 The MediaPipe Authors의 [Face Landmark with Attention](https://storage.googleapis.com/mediapipe-assets/face_landmark_with_attention.tflite)이다. [MediaPipe CPU 그래프](https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/modules/face_landmark/face_landmark_cpu.pbtxt)와 [출력 텐서 정의](https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/modules/face_landmark/tensors_to_face_landmarks_with_attention.pbtxt)를 참고했다. [Apache License 2.0](LICENSE.Apache-2.0)을 동봉한다.
+
+[변환 도구](../tools/pack_attention.py)로 192×192 얼굴 특징, 얼굴 존재 점수, 기본 얼굴 104점과 자세용 깊이 6개, 양쪽 눈 영역과 홍채 중심 두 점의 계산에 필요한 파라미터만 추출했다. 눈꺼풀과 입술의 추가 보정 출력은 포함하지 않는다. 가중치를 전용 실행 순서로 재배열하고 헤더 및 손상 검사를 추가했다. 배포 형식과 실행 코드는 FDSDK에서 작성했다. `tests/data/attention-106.json`은 아래 NASA 사진 일부에 대해 원본 모델이 출력한 좌표를 같은 106점 순서로 정리한 회귀 시험 자료다.
+
+- 원본 SHA-256 `883b7411747bac657c30c462d305d312e9dec6adbf8b85e2f5d8d722fca9455d`
+- 변환본 SHA-256 `92a619fb63a3722f89c4ed548d87e5c21fa405240c1445452ab2510b6f3e0950`
+
 ## 개발용 파일
 
 검증 입력과 모델의 정확한 다운로드 주소와 SHA-256은 [assets.py](../tools/assets.py)에 기록했다. 실행 시에는 다운로드하지 않는다.

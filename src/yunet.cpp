@@ -64,11 +64,10 @@ float* YuNet::prepare(int w, int h, bool split) {
 }
 
 namespace {
-// A stride-eight output reads RGB rows [8*y-19, 8*y+25]. Round the
-// overlap up to three feature rows to preserve the original stride phase.
-
 size_t band_size(int w, int h) {
-    return arena_size(w, h / 2 + halo, true);
+    const size_t n = size_t(w) * h;
+    const size_t rows = n + halo * w + 5 * (w / 4 + 2) * 64;
+    return std::max({arena_size(w, h / 2 + halo, true), rows, 37 * n / 32});
 }
 } // namespace
 
@@ -132,7 +131,7 @@ Heads YuNet::infer(RemainingRows& input) {
         part.load(start);
         prep[lane] = part.elapsed_ms;
         part.window.top -= height / 2;
-        const auto* next = DetectorLayers<float>::backbone(start, model_.get(), w, height, &part);
+        const auto* next = DetectorLayers<float>::stem(start, model_.get(), w, height, &part);
         prep[lane] += part.elapsed_ms;
         DetectorLayers<float>::finish_bands(a, stride, next, w, h, {lane, &barrier});
         assert(next == model_.get() + count);

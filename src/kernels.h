@@ -254,14 +254,19 @@ inline void spatial_row(const T* const rows[3], T* dst, int w, const T* dw) {
 // The producer fills each interior row before any overlapping output
 // is written. The same border handling serves projections and plain copies.
 template <int C, bool relu, class Fill, class T>
-inline void stream_spatial(T* ring, T* dst, int w, int h, const T* dw, Fill fill) {
+inline void stream_spatial(T* ring, T* dst, int w, int h, const T* dw, Fill fill,
+                           const T* before = nullptr, const T* after = nullptr) {
     const int pitch = (w + 2) * C;
     T* rows[] = {ring, ring + pitch, ring + 2 * pitch};
     std::fill_n(ring, 3 * pitch, 0.f);
+    if (before)
+        std::copy_n(before, w * C, rows[0] + C);
     fill(0, rows[1] + C);
     for (int y = 0; y < h; ++y) {
         if (y + 1 < h)
             fill(y + 1, rows[2] + C);
+        else if (after)
+            std::copy_n(after, w * C, rows[2] + C);
         else
             std::fill_n(rows[2] + C, w * C, 0.f);
         spatial_row<C, relu>(rows, dst + y * w * C, w, dw);
