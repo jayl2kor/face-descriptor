@@ -108,18 +108,29 @@ public final class Smoke {
             invalid(() -> session.processRgba(rgba, 720, 1280, 720, 0, 66666, result));
             invalid(() -> session.processRgba(rgba, 720, 1280, 2880, 0, -1, result));
         }
+        try (Face106 near = new Face106(models, 96);
+             FileInputStream in = new FileInputStream(new File(input.getParentFile(), "duo-720.nv12"))) {
+            frame.clear();
+            while (frame.hasRemaining()) check(in.getChannel().read(frame) > 0);
+            frame.flip();
+            near.process(frame, 720, 1280, 720, Face106.Yuv.NV12, 0, 0, result);
+            check(result.complete() && result.size() == 2);
+            check(result.pointCount(0) == 106 && result.pointCount(1) == 106);
+        }
         for (int w : new int[]{360, 720, 1080}) {
             File raw = new File(input.getParentFile(), "input-" + w + ".nv12");
-            for (int edge : new int[]{160, 224, 320, 480}) {
+            for (int edge : new int[]{96, 128, 160, 224, 320, 480}) {
                 File duo = new File(input.getParentFile(), "duo-" + w + ".nv12");
                 for (boolean rgba : new boolean[]{false, true}) {
                     File report = new File(args[2] + "-duo-" + w + "-" + edge + (rgba ? "-rgba" : ""));
                     Replay.measure(models, duo, report, w, edge, 4, 0, Face106.Model.WSP_192, 1, rgba, 2);
+                    Replay.measure(models, duo, new File(report + "-near"), w, edge, 4, 0,
+                                   Face106.Model.NEAR_112, 1, rgba, 2);
                 }
                 for (Face106.Model model : Face106.Model.values()) {
                     File out = new File(args[2] + "-" + w + "-" + edge + "-" + model.name());
                     Replay.measure(models, raw, out, w, edge, 4, 0, model, 1, false, 1);
-                    if (model == Face106.Model.WSP_192) {
+                    if (model == Face106.Model.WSP_192 || model == Face106.Model.NEAR_112) {
                         Replay.measure(models, raw, new File(out + "-rgba"), w, edge, 4, 0, model, 1, true, 1);
                         Replay.measure(models, raw, new File(out + "-pair"), w, edge, 4, 0, model, 2, false, 1);
                     }

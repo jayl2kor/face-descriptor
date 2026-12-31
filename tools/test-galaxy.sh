@@ -24,7 +24,7 @@ unzip -q "$apk" -d "$stage/apk"
 for lib in libfdsdk.so libfdsdk_jni.so; do
     cmp "$stage/aar/jni/arm64-v8a/$lib" "$stage/apk/lib/arm64-v8a/$lib"
 done
-for model in yunet.fd mesh.fd mesh-192.fd mesh-192-wsp.fd; do
+for model in yunet.fd mesh.fd mesh-192.fd mesh-192-wsp.fd mesh-112.fd; do
     cmp "models/$model" "$stage/aar/assets/fdsdk/$model"
     cmp "models/$model" "$stage/apk/assets/fdsdk/$model"
 done
@@ -58,15 +58,19 @@ for suffix, side, workers in (("", 256, 2), ("-192", 192, 2), ("-wsp", 192, 1)):
     assert 0 < d["sdk_bytes"] <= 4_000_000
 print("4K replay with 10 x 106 points per frame OK")
 for w in (360, 720, 1080):
-    for edge, short in ((160, 96), (224, 128), (320, 192), (480, 288)):
-        for suffix, fmt in (("", "NV12"), ("-rgba", "RGBA")):
+    for edge, short in ((96, 64), (128, 96), (160, 96), (224, 128), (320, 192), (480, 288)):
+        for suffix, fmt, model in (("", "NV12", "WSP_192"), ("-rgba", "RGBA", "WSP_192"),
+                                   ("-near", "NV12", "NEAR_112"), ("-rgba-near", "RGBA", "NEAR_112")):
             row = json.loads(Path(f"{sys.argv[1]}-duo-{w}-{edge}{suffix}").read_text())
             assert row["expected_faces"] == row["count_min"] == row["count_max"] == 2
-            assert row["landmark_model"] == "WSP_192" and row["input_format"] == fmt
+            assert row["landmark_model"] == model and row["input_format"] == fmt
             assert row["slots"] == row["all_106_frames"] == 4 and row["mesh_ok"] == 8
             assert row["hold_frames"] == row["predicted_frames"] == row["skipped"] == 0
             assert row["workers"] == 1 and 0 < row["sdk_bytes"] <= 4_000_000
         for model, side, workers, suffix, fmt in (
+            ("NEAR_112", 112, 1, "", "NV12"),
+            ("NEAR_112", 112, 1, "-rgba", "RGBA"),
+            ("NEAR_112", 112, 2, "-pair", "NV12"),
             ("STANDARD_256", 256, 1, "", "NV12"),
             ("FAST_192", 192, 1, "", "NV12"),
             ("WSP_192", 192, 1, "", "NV12"),
@@ -82,6 +86,6 @@ for w in (360, 720, 1080):
             assert r["slots"] == r["all_106_frames"] == r["mesh_ok"] == 4, r
             assert r["hold_frames"] == r["predicted_frames"] == r["skipped"] == 0
             assert 0 < r["sdk_bytes"] <= 4_000_000
-print("Two-face replay: 3 sizes x 4 edges x NV12 and RGBA OK")
-print("Portrait replay: 3 sizes x 4 edges x 5 model, format and worker combinations OK")
+print("Two-face replay: 3 sizes x 6 edges x NV12 and RGBA OK")
+print("Portrait replay: 3 sizes x 6 edges x 8 model, format and worker combinations OK")
 PY

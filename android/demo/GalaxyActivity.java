@@ -46,9 +46,9 @@ public final class GalaxyActivity extends Activity {
     private int focus;
     private Button sample, choose, measure, share;
     private static final Face106.Model[] MODELS = {
-        Face106.Model.WSP_192, Face106.Model.FAST_192, Face106.Model.STANDARD_256
+        Face106.Model.NEAR_112, Face106.Model.WSP_192, Face106.Model.FAST_192, Face106.Model.STANDARD_256
     };
-    private static final int[] EDGES = {224, 320, 480, 160};
+    private static final int[] EDGES = {96, 128, 160, 224, 320, 480};
     private static final int[] WIDTHS = {720, 720, 1080, 1080, 360, 360, 3840};
     private static final int[] FACES = {1, 2, 1, 2, 1, 2, 10};
     private static final int[] FRAMES = {600, 300, 300, 3600};
@@ -103,8 +103,10 @@ public final class GalaxyActivity extends Activity {
         input = spinner(bench, "720 × 1280 · 1명", "720 × 1280 · 2명",
                 "1080 × 1920 · 1명", "1080 × 1920 · 2명",
                 "360 × 640 · 1명", "360 × 640 · 2명", "3840 × 2160 · 10명");
-        edge = spinner(bench, "검출 긴 변 224px", "검출 긴 변 320px", "검출 긴 변 480px", "검출 160px · 근거리 전용");
-        landmark = spinner(bench, "106점 WSP · 128/192px", "106점 192px · 컬러", "106점 256px · 기존");
+        edge = spinner(bench, "검출 96px · 근거리", "검출 128px · 근거리", "검출 긴 변 160px",
+                "검출 긴 변 224px", "검출 긴 변 320px", "검출 긴 변 480px");
+        landmark = spinner(bench, "106점 112px · 근거리", "106점 WSP · 128/192px",
+                "106점 192px · 컬러", "106점 256px · 기존");
         workers = spinner(bench, "CPU 1스레드", "CPU 2스레드");
         format = spinner(bench, "NV12 · 카메라", "RGBA · 읽기 완료 후");
         duration = spinner(bench, "600프레임 · 30fps · 20초+", "300프레임 · 최대 속도",
@@ -114,7 +116,7 @@ public final class GalaxyActivity extends Activity {
         progress.setIndeterminate(true);
         progress.setVisibility(View.GONE);
         bench.addView(progress, -1, dp(12));
-        report = text(bench, "세로 영상에서 224px를 선택하면 128 × 224로 검출합니다. 작은 얼굴은 320·480px와 비교해 보세요.", 15, INK, false);
+        report = text(bench, "96px는 가까운 1~2명용입니다. 얼굴이 작거나 누락되면 224px 이상과 WSP를 선택하세요.", 15, INK, false);
         report.setTextIsSelectable(true);
         share = button(row(bench), "측정 JSON 공유", false);
         share.setVisibility(View.GONE);

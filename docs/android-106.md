@@ -4,21 +4,25 @@ Android 7.0 이상(API 24+)에서 64비트 ARM 앱을 지원하는 갤럭시용 
 
 | 세로 카메라 입력 | 설정 | 실제 검출 크기 | 용도 |
 | --- | --- | --- | --- |
-| 360×640, 720×1280, 1080×1920 | 224 | 128×224 | 1·2명이 크게 나오는 영상의 기본값 |
+| 360×640, 720×1280, 1080×1920 | 96 | 64×96 | 가까운 1·2명용 기본값. 미검출 시 128×224 재검출 |
+| 동일 | 128 | 96×128 | 가까운 인물, 고정 크기 비교 |
+| 동일 | 160 | 96×160 | 가까운 인물, 고정 크기 비교 |
+| 동일 | 224 | 128×224 | 얼굴 크기가 변할 때 우선 비교 |
 | 동일 | 320 | 192×320 | 중간 크기 얼굴 |
-| 동일 | 480 | 288×480 | 작은 얼굴, 여러 명과 가림 |
-| 동일 | 160 | 96×160 | 얼굴이 화면 폭의 20% 이상인 근거리 시험 |
+| 동일 | 480 | 288×480 | 작은 얼굴과 가림 |
 
 검출기의 가로·세로는 32의 배수다. 224에서는 9:16 영상을 126×224로 맞추고 좌우에 1픽셀씩 채운다. 가로 영상은 두 축을 바꾼다. 원본을 앱에서 먼저 축소할 필요가 없다. 106점은 **원본 영상**에서 각 얼굴을 선택한 모델 크기로 잘라 매번 계산한다. 작은 얼굴이 누락될 수 있으므로 224에서는 실제 인원과 검출 수를 함께 확인한다.
 
-**106점 모델은 검출 크기와 별도로 선택한다.** 기본값인 `106점 WSP · 128/192px`는 검출 상자의 긴 변이 원본에서 96px 이상이면 중앙 128×128의 밝기 정보를 쓴다. 더 작은 얼굴에는 192×192 RGB 입력을 쓴다. 기존 192px 좌표계를 유지하며 매 프레임 얼굴별로 양쪽 홍채까지 다시 계산한다. 모델을 바꾸면 얼굴 윤곽이 이동하거나 점이 더 흔들릴 수 있다. 작은 얼굴에서 첫 판정이 실패하면 여백을 줄여 한 번 더 추론한다. 같은 조건에서 `106점 192px · 컬러`와 `106점 256px · 기존`을 비교할 수 있다. [싱글코어 성능과 품질 비교](https://github.com/jayl2kor/face-descriptor/blob/v0.1.0-android.4/docs/19-single-106.md)
+**기본 근거리 설정**은 검출 긴 변 96px, 106점 입력 112×112, CPU 1스레드다. 두 사람이 같이 나오는 셀피처럼 얼굴이 크게 보일 때 쓴다. 96에서 얼굴을 전혀 찾지 못했거나 직전 프레임의 얼굴과 겹치는 검출이 없으면 같은 프레임 전체를 224로 다시 검사한다. 이 추가 시간도 호출에 포함한다. 처음부터 한 명만 검출되면 새로 들어온 작은 얼굴을 놓칠 수 있다. 그럴 때는 224 이상으로 올린다. 검출 인원을 두 명으로 제한하지 않는다.
+
+**106점 모델은 검출 크기와 별도로 선택한다.** `106점 112px · 근거리`는 밝기 정보와 보정된 회귀식으로 양쪽 홍채를 포함한 모든 점을 매번 계산한다. 홍채 위치와 윤곽의 정확도가 중요하면 같은 영상에 WSP나 컬러 모델을 비교한다. `106점 WSP · 128/192px`는 검출 상자의 긴 변이 원본에서 96px 이상이면 중앙 128×128의 밝기 정보를 쓴다. 더 작은 얼굴에는 192×192 RGB 입력을 쓴다. 기존 192px 좌표계를 유지하며 매 프레임 얼굴별로 양쪽 홍채까지 다시 계산한다. 모델을 바꾸면 얼굴 윤곽이 이동하거나 점이 더 흔들릴 수 있다. 작은 얼굴에서 첫 판정이 실패하면 여백을 줄여 한 번 더 추론한다. 112px 모델은 큰 얼굴에서도 첫 판정에 실패하면 눈과 입의 위치로 기울기를 다시 추정하고 한 번 더 추론한다. 같은 조건에서 `106점 192px · 컬러`와 `106점 256px · 기존`을 비교할 수 있다. [싱글코어 성능과 품질 비교](https://github.com/jayl2kor/face-descriptor/blob/v0.1.0-android.4/docs/19-single-106.md)
 
 ## 갤럭시에 테스트 앱 설치하기
 
 1. [GitHub 시험판](https://github.com/jayl2kor/face-descriptor/releases/tag/v0.1.0-android.4)에서 [fdsdk-galaxy-arm64.apk](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.4/fdsdk-galaxy-arm64.apk)를 받는다. 파일을 확인하려면 같은 페이지의 [SHA256SUMS.txt](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.4/SHA256SUMS.txt)와 내려받은 파일의 SHA-256을 대조한다.
 2. 갤럭시의 **내 파일 → 다운로드**에서 APK를 열고 설치한다. 테스트 인증서로 서명한 앱이다. 기기 또는 조직의 설치 정책을 따른다. 개발용 기기에 ADB가 이미 연결돼 있다면 아래 명령으로도 설치할 수 있다.
 3. **FDSDK 106**을 연다. 샘플에 얼굴 상자와 106점이 보이는지 확인한 뒤 **사진 선택**을 눌러 한 장을 분석한다. 사진을 누를 때마다 얼굴별 확대 화면과 전체 사진을 순서대로 보여 준다. 사진은 긴 변이 약 2,048px 이내가 되도록 축소해 읽으며, 앱에서 업로드하거나 파일로 저장하지 않는다. 작은 얼굴은 480px를 선택한 뒤 사진을 다시 열어 비교한다.
-4. **검출과 106점 성능 측정**에서 기본값인 720×1280, 검출 224px, WSP, CPU 1스레드, NV12, 600프레임·30fps로 시작한다. 화면을 유지하고 **호출 평균**, P95, 얼굴 위치, 106점, 전원 처리 수와 앱 CPU를 확인한다. 화면에서 읽은 픽셀을 쓰는 앱과 비교할 때는 **RGBA · 읽기 완료 후**도 선택한다. 이 옵션에서는 미리 RGBA로 변환한 샘플로 측정한다. 같은 해상도의 **2명** 입력으로 바꿔 두 얼굴의 106점이 모두 나오는지 확인한다. 1080×1920과 360×640에도 각각 1명과 2명 샘플이 있다. 가까운 인물은 160, 작은 얼굴은 320·480도 측정한다. 3840×2160을 선택하면 기존 10명 시험을 실행한다. 프레임을 버리지 않으므로 600프레임에 20초 이상 걸릴 수 있다.
+4. **검출과 106점 성능 측정**에서 기본값인 720×1280, 검출 96px, 106점 112px, CPU 1스레드, NV12, 600프레임·30fps로 시작한다. 화면을 유지하고 **호출 평균**, P95, 얼굴 위치, 106점, 전원 처리 수와 앱 CPU를 확인한다. 화면에서 읽은 픽셀을 쓰는 앱과 비교할 때는 **RGBA · 읽기 완료 후**도 선택한다. 이 옵션에서는 미리 RGBA로 변환한 샘플로 측정한다. 같은 해상도의 **2명** 입력으로 바꿔 두 얼굴의 106점이 모두 나오는지 확인한다. 1080×1920과 360×640에도 각각 1명과 2명 샘플이 있다. 같은 입력을 224px + WSP로도 비교한다. 작은 얼굴은 320·480도 측정한다. 3840×2160을 선택하면 기존 10명 시험을 실행한다. 프레임을 버리지 않으므로 600프레임에 20초 이상 걸릴 수 있다.
 5. **측정 JSON 공유**로 기기 모델명, Android API, 입력 조건과 시간·메모리 수치를 내보낸다. 사진이나 얼굴 좌표는 공유 내용에 들어가지 않는다.
 
 ```sh
@@ -45,7 +49,7 @@ dependencies {
 }
 ```
 
-**기본 동작 변경**. `Face106.open(context, 224)`는 WSP 모델과 1스레드를 사용한다. 모델만 지정해도 1스레드다. 이전 두 인자 호출과 같은 모델과 스레드 수를 쓰려면 `Face106.open(context, 224, Face106.Model.STANDARD_256, 2)`를 사용한다. 직전 192px 컬러 모델은 `Face106.Model.FAST_192`로 선택한다. 한 스트림에 한 인스턴스를 만든다. 초기화와 추론은 UI 스레드 밖에서 실행하고 프레임마다 같은 결과 버퍼를 재사용한다. 예제의 `analyze`는 검출한 모든 얼굴에 106점이 있을 때 결과를 돌려준다.
+**기본 동작이 변경됐다.** `Face106.open(context, 96)`은 `NEAR_112`, 나머지 크기는 `WSP_192`를 사용한다. 둘 다 추론은 호출 스레드 하나에서 진행한다. 모델만 지정해도 1스레드다. 이전 두 인자 호출과 같은 모델과 스레드 수를 쓰려면 `Face106.open(context, 224, Face106.Model.STANDARD_256, 2)`를 사용한다. 직전 192px 컬러 모델은 `Face106.Model.FAST_192`로 선택한다. 한 스트림에 한 인스턴스를 만든다. 초기화와 추론은 UI 스레드 밖에서 실행하고 프레임마다 같은 결과 버퍼를 재사용한다. 예제의 `analyze`는 검출한 모든 얼굴에 106점이 있을 때 결과를 돌려준다.
 
 ```kotlin
 import android.content.Context
@@ -54,7 +58,7 @@ import java.nio.ByteBuffer
 import org.fdsdk.Face106
 
 class FaceStream(context: Context) : Closeable {
-    private val sdk = Face106.open(context.applicationContext, 224, Face106.Model.WSP_192, 1)
+    private val sdk = Face106.open(context.applicationContext, 96, Face106.Model.NEAR_112, 1)
     private val result = Face106.Result()
 
     fun analyze(nv21: ByteBuffer, width: Int, height: Int, stride: Int,
@@ -81,31 +85,32 @@ class FaceStream(context: Context) : Closeable {
 [네이티브 ZIP](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.4/fdsdk-android-arm64-106.zip)을 풀고 아래 상대 경로를 사용한다. 모델 로드와 스레드 생성은 영상 처리 전에 한 번만 한다.
 
 - `lib/libfdsdk.so`와 `include/fdsdk.h`를 C/C++ 프로젝트에 연결한다. C ABI 2에서 `fd_mesh_create_for_engine`과 `fd_landmarks_batch`를 지원한다.
-- `share/fdsdk/yunet.fd`와 선택한 모델을 앱에서 읽을 수 있는 일반 파일로 준비한다. `share/fdsdk/mesh-192-wsp.fd`와 `share/fdsdk/mesh-192.fd`는 106점 전용이고 `share/fdsdk/mesh.fd`는 106·240·280점을 지원한다. `fd_mesh_model_name(mesh)`로 모델을 확인한다. `fd_mesh_input_size(mesh)`는 WSP와 컬러 192 모델에서 모두 192를 반환한다. 모델 로더에는 실제 파일 경로를 넘긴다. 해당 디렉터리에 좌표 순서를 정의한 CSV와 모델 고지가 있다.
-- `fd_defaults(FD_FAST, &opts)` 다음에 `opts.input_long = 224; opts.hold_frames = 0;`을 설정한 뒤 `fd_create`로 스트림별 검출기를 만든다. `fd_mesh_create_for_engine(detector, mesh_path, 1, &mesh)`로 연결한다. 두 단계 모두 호출 스레드에서 실행한다.
+- `share/fdsdk/yunet.fd`와 선택한 모델을 앱에서 읽을 수 있는 일반 파일로 준비한다. `share/fdsdk/mesh-112.fd`, `share/fdsdk/mesh-192-wsp.fd`와 `share/fdsdk/mesh-192.fd`는 106점 전용이고 `share/fdsdk/mesh.fd`는 106·240·280점을 지원한다. `fd_mesh_model_name(mesh)`로 모델을 확인한다. `fd_mesh_input_size(mesh)`는 WSP와 컬러 192 모델에서 모두 192를 반환한다. 모델 로더에는 실제 파일 경로를 넘긴다. 해당 디렉터리에 좌표 순서를 정의한 CSV와 모델 고지가 있다.
+- `fd_defaults(FD_FAST, &opts)` 다음에 `opts.input_long = 96; opts.hold_frames = 0;`을 설정한 뒤 `fd_create`로 스트림별 검출기를 만든다. `fd_mesh_create_for_engine(detector, mesh_path, 1, &mesh)`로 연결한다. 두 단계 모두 호출 스레드에서 실행한다.
 - `fd_process`에 원본 센서 좌표계의 영상과 단조 증가하는 마이크로초 시각을 넣는다. NV12, NV21, I420 입력은 각 평면의 행 간격을 바이트로 지정한다. 카메라 평면의 픽셀 간격과 메모리 배열이 이 형식과 맞는지 먼저 확인한다. 어댑터에서 복사가 필요하면 그 비용까지 앱 예산에 포함한다.
 - `examples/filter106.cpp`를 참고해 검출된 얼굴을 한 번에 `fd_landmarks_batch`에 전달한다. 반환 순서는 얼굴 배열과 같다. `FD_OK`인 경우에도 각 `count`를 확인한다. 얼굴 신뢰도가 낮으면 0이 반환될 수 있다. 타임아웃, 미검출, 예측 상자, 상한 초과, 점 누락 시 예제는 필터에 결과를 넘기지 않는다. 동기 호출이 진행 중이면 10ms 시점에 강제로 멈출 수 없다.
 
 ## ADB로 Android 기기에서 속도 재현
 
-ADB로 연결된 테스트 기기에서만 아래 명령을 실행한다. 압축 해제 후 `bin`과 `lib`가 있는 폴더에서 시작한다. 한 번에 인원별 12가지 조합을 실행한다. 4K 10명 시험은 별도로 실행한다. 모델 로드, 카메라 획득, 포맷 재배치, JNI, 필터와 화면 출력은 측정에서 제외된다.
+ADB로 연결된 테스트 기기에서만 아래 명령을 실행한다. 압축 해제 후 `bin`과 `lib`가 있는 폴더에서 시작한다. 한 번에 인원별 18가지 조합을 실행한다. 4K 10명 시험은 별도로 실행한다. 모델 로드, 카메라 획득, 포맷 재배치, JNI, 필터와 화면 출력은 측정에서 제외된다.
 
 ```sh
 adb shell mkdir -p /data/local/tmp/fdsdk106
 adb push bin lib share input*.nv12 duo-*.nv12 bench-portrait.sh /data/local/tmp/fdsdk106/
-adb shell 'cd /data/local/tmp/fdsdk106 && chmod 755 bin/fd_live_bench && sh bench-portrait.sh 600 30 wsp 1 nv12 1' > portrait-wsp.jsonl
-adb shell 'cd /data/local/tmp/fdsdk106 && sh bench-portrait.sh 600 30 wsp 1 nv12 2' > duo-wsp.jsonl
-adb shell 'cd /data/local/tmp/fdsdk106 && sh bench-portrait.sh 600 30 wsp 1 rgba 1' > portrait-rgba.jsonl
-adb shell 'cd /data/local/tmp/fdsdk106 && sh bench-portrait.sh 600 30 wsp 1 rgba 2' > duo-rgba.jsonl
+adb shell 'cd /data/local/tmp/fdsdk106 && chmod 755 bin/fd_live_bench && sh bench-portrait.sh 600 30 112 1 nv12 1' > portrait-near.jsonl
+adb shell 'cd /data/local/tmp/fdsdk106 && sh bench-portrait.sh 600 30 112 1 nv12 2' > duo-near.jsonl
+adb shell 'cd /data/local/tmp/fdsdk106 && sh bench-portrait.sh 600 30 112 1 rgba 1' > portrait-rgba.jsonl
+adb shell 'cd /data/local/tmp/fdsdk106 && sh bench-portrait.sh 600 30 112 1 rgba 2' > duo-rgba.jsonl
+adb shell 'cd /data/local/tmp/fdsdk106 && sh bench-portrait.sh 600 30 wsp 1 nv12 1' > portrait-wsp.jsonl
 adb shell 'cd /data/local/tmp/fdsdk106 && sh bench-portrait.sh 600 30 192 1 nv12' > portrait-192.jsonl
 adb shell 'cd /data/local/tmp/fdsdk106 && sh bench-portrait.sh 600 30 256 1 nv12' > portrait-256.jsonl
 ```
 
-스크립트의 기본 인자는 `600 30 wsp 1 nv12 1`로 프레임 수, 목표 fps, 모델(`wsp`, `192`, `256`), 스레드 수(`1`, `2`), 입력 형식(`nv12`, `rgba`), 예상 인원(`1`, `2`) 순이다. 최대 속도는 두 번째 인자를 0으로 지정한다. 출력 JSON의 `landmark_model`, `input_format`, `workers`, `backend`를 확인한다. 같은 빌드에서 모델을 바꿔도 검출 코드는 최신 버전이다. 720p 1명과 1080p 2명을 각각 한 조건씩 실행하려면 다음 명령을 사용한다.
+스크립트의 기본 인자는 `600 30 112 1 nv12 1`로 프레임 수, 목표 fps, 모델(`112`, `wsp`, `192`, `256`), 스레드 수(`1`, `2`), 입력 형식(`nv12`, `rgba`), 예상 인원(`1`, `2`) 순이다. 최대 속도는 두 번째 인자를 0으로 지정한다. 출력 JSON의 `landmark_model`, `input_format`, `workers`, `backend`를 확인한다. 같은 빌드에서 모델을 바꿔도 검출 코드는 최신 버전이다. 720p 1명과 1080p 2명을 각각 한 조건씩 실행하려면 다음 명령을 사용한다.
 
 ```sh
-adb shell 'cd /data/local/tmp/fdsdk106 && LD_LIBRARY_PATH=$PWD/lib ./bin/fd_live_bench share/fdsdk/yunet.fd share/fdsdk/mesh-192-wsp.fd input-720.nv12 720 1280 0 224 600 30 10 1 1 every rgba'
-adb shell 'cd /data/local/tmp/fdsdk106 && LD_LIBRARY_PATH=$PWD/lib ./bin/fd_live_bench share/fdsdk/yunet.fd share/fdsdk/mesh-192-wsp.fd duo-1080.nv12 1080 1920 0 224 600 30 10 1 2 every nv12'
+adb shell 'cd /data/local/tmp/fdsdk106 && LD_LIBRARY_PATH=$PWD/lib ./bin/fd_live_bench share/fdsdk/yunet.fd share/fdsdk/mesh-112.fd input-720.nv12 720 1280 0 96 600 30 10 1 1 every rgba'
+adb shell 'cd /data/local/tmp/fdsdk106 && LD_LIBRARY_PATH=$PWD/lib ./bin/fd_live_bench share/fdsdk/yunet.fd share/fdsdk/mesh-112.fd duo-1080.nv12 1080 1920 0 96 600 30 10 1 2 every nv12'
 ```
 
 마지막 인자들은 차례로 폭, 높이, 모드 번호, 검출 입력 긴 변, 예정 프레임 수, 초당 입력 수, 106점을 구할 최대 얼굴 수, 스레드 수, 시험에서 요구할 얼굴 수, 밀린 입력도 전부 처리하는 `every` 옵션, 추론에 넣을 픽셀 형식이다. 입력 긴 변을 480으로 바꾸면 세로 입력은 288×480, 가로 입력은 480×288이 된다. 스레드 수는 코어 고정을 의미하지 않는다.
@@ -114,7 +119,7 @@ JSON의 `wall_ms`는 SDK 호출 구간, `arrival_ms`는 입력 예정 시각부�
 
 기본값에서 추론은 동시에 한 코어만 사용한다. OS가 프레임 사이에 스레드를 다른 코어에 배치할 수 있다. `cpu_one_core_pct`는 재생 구간의 프로세스 CPU 시간을 경과 시간으로 나눈 백분율이며 한 코어를 계속 쓰면 100%다. `process_cpu_ms_per_frame`은 프레임당 프로세스 CPU 시간이다. APK에서는 같은 프로세스의 UI 작업이 포함되고 실제 앱의 카메라·필터 부하는 포함되지 않는다. `every` 모드에서는 처리량이 부족하면 `arrival_ms`에 대기 지연이 누적된다. 예정 프레임 수를 3600으로 바꿔 장시간 시험을 할 수 있다. 모델과 스레드 초기화는 `setup_ms`로 구분한다.
 
-BytePlus 검출 호출과 비교할 때는 `wall_ms[0]`(평균), `wall_ms[2]`(P95)를 사용한다. 위치는 `detect_ms`, 전원 106점은 `landmarks_ms`로 나뉜다. `expected_faces`가 1 또는 2이고 `all_106_frames == slots`이며 `mesh_ok == slots × expected_faces`인지 확인한다. `skipped`, `predicted_frames`는 모두 0이어야 한다. S10 비교표의 5.4ms와 6.4ms 안에 전원 106점을 반환한 호출 수는 각각 `all_106_wall_within_5400us`, `all_106_wall_within_6400us`다. `wall_over_5ms`는 호출만, `all_106_within_5ms`는 예정 시각부터 대기까지 포함해 집계한다. 앱의 화면 읽기 시간은 포함하지 않는다.
+BytePlus 검출 호출과 비교할 때는 `wall_ms[0]`(평균), `wall_ms[2]`(P95)를 사용한다. 재검출을 수행한 프레임 수는 `extra_pass_frames`다. 위치는 `detect_ms`, 전원 106점은 `landmarks_ms`로 나뉜다. `expected_faces`가 1 또는 2이고 `all_106_frames == slots`이며 `mesh_ok == slots × expected_faces`인지 확인한다. `skipped`, `predicted_frames`는 모두 0이어야 한다. S10 비교표의 5.4ms와 6.4ms 안에 전원 106점을 반환한 호출 수는 각각 `all_106_wall_within_5400us`, `all_106_wall_within_6400us`다. `wall_over_5ms`는 호출만, `all_106_within_5ms`는 예정 시각부터 대기까지 포함해 집계한다. 앱의 화면 읽기 시간은 포함하지 않는다.
 
 ## 랜드마크 10ms와 메모리 4MB 확인
 
@@ -122,7 +127,7 @@ BytePlus 검출 호출과 비교할 때는 `wall_ms[0]`(평균), `wall_ms[2]`(P9
 - `paired_workspace=true`를 확인한다. `sdk_bytes`는 `fd_memory_bytes(detector) + fd_mesh_memory_bytes(mesh)`다. 두 모델, 검출기 상태, 스레드별 작업 공간, 실행기 객체를 포함하며 공유 영역은 한 번만 더한다. 앱 전체 메모리, 운영체제 스레드 스택, 할당기 부가 비용, 라이브러리 코드, 호출자가 보유한 입력과 출력은 별도다. 이 시험은 재생용 4K 원본 네 장만으로도 49,766,400바이트를 사용한다. 앱의 실제 증가량도 기기 프로파일러에서 확인한다.
 - `landmarks_ms`는 검출이 끝난 뒤 얼굴 선별, 회전 보정과 색 변환, 전원 106점 계산, 작업 스레드 합류, 좌표 유효성 확인까지다. 첫 호출은 `first_landmarks_ms`에 따로 기록한다. 배열은 평균, P50, P95, P99, 최대 순이다.
 - `landmarks_and_memory_pass=true`는 첫 호출과 측정 대상 전체 프레임에서 요청한 인원이 모두 106점을 받았고, 각 랜드마크 처리 시간이 10ms 이하이며, 합산 SDK 메모리가 4,000,000바이트 이내라는 뜻이다. `all_landmarks_within_10ms`는 예열을 제외한 통과 프레임 수다. 검출과 대기까지 포함한 목표는 `all_106_within_10ms`와 `first_call_ms`로 따로 확인한다.
-- 시험 대상은 16대9 또는 9대16 입력의 160·224·320·480 검출, 1·2스레드다. 다른 종횡비나 더 큰 검출 크기에서는 공유 버퍼가 커져 4MB를 넘을 수 있다. 버퍼는 해당 쌍에서 사용한 최대 크기로 유지된다.
+- 시험 대상은 16대9 또는 9대16 입력의 96·128·160·224·320·480 검출, 1·2스레드다. 다른 종횡비나 더 큰 검출 크기에서는 공유 버퍼가 커져 4MB를 넘을 수 있다. 버퍼는 해당 쌍에서 사용한 최대 크기로 유지된다.
 
 ## 소스에서 다시 빌드하기
 
@@ -143,4 +148,4 @@ ARM64에서 FP16 산술을 지원하면 합성곱에 NEON FP16을 사용한다. 
 
 빌드 스크립트가 `dist/`에 APK, AAR, 네이티브 ZIP과 체크섬을 만든다. 서명은 기본적으로 `.cache/galaxy/signing/`에 로컬 테스트 키를 생성해 사용한다. 개인 키와 비밀번호는 배포하지 않는다. 별도 키를 쓰려면 `FD_KEYSTORE`, `FD_KEY_ALIAS`, `FD_STORE_PASS`와 필요한 경우 `FD_KEY_PASS`를 환경 변수로 설정한다. 기존 앱을 덮어쓰려면 같은 서명 키가 필요하다.
 
-빌드 시 APK 서명, 네이티브 라이브러리의 ELF 정렬과 APK 내 [16KB 페이지 정렬](https://developer.android.com/guide/practices/page-sizes)을 검사한다. 테스트 스크립트는 APK와 AAR의 모델·바이너리 일치, 네이티브 ZIP의 입력 일치, Linux JVM에서 같은 JNI 소스의 NV12·NV21·RGBA 및 오류 처리, 세로 9개 조합과 4K 반복 재생을 확인한다. 실기기 성능은 위 APK 또는 ADB 절차로 측정한다.
+빌드 시 APK 서명, 네이티브 라이브러리의 ELF 정렬과 APK 내 [16KB 페이지 정렬](https://developer.android.com/guide/practices/page-sizes)을 검사한다. 테스트 스크립트는 APK와 AAR의 모델·바이너리 일치, 네이티브 ZIP의 입력 일치, Linux JVM에서 같은 JNI 소스의 NV12·NV21·RGBA 및 오류 처리, 세로 영상의 3개 해상도와 6개 검출 크기별 1명·2명 시험, 4K 반복 재생을 확인한다. 실기기 성능은 위 APK 또는 ADB 절차로 측정한다.

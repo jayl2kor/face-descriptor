@@ -19,7 +19,9 @@ public final class Face106 implements AutoCloseable {
     public enum Model {
         FAST_192("mesh-192.fd"), STANDARD_256("mesh.fd"),
         /** 128px luminance core for large faces, full 192px RGB for small faces. */
-        WSP_192("mesh-192-wsp.fd");
+        WSP_192("mesh-192-wsp.fd"),
+        /** Compact 106-point regressor for one or two large faces. */
+        NEAR_112("mesh-112.fd");
 
         final String file;
         Model(String file) { this.file = file; }
@@ -51,9 +53,9 @@ public final class Face106 implements AutoCloseable {
 
     private long handle;
 
-    /** Load once off the UI thread. Defaults to WSP_192 on the calling thread. */
+    /** Load once off the UI thread. Uses NEAR_112 at 96px, otherwise WSP_192. Runs on the caller. */
     public static Face106 open(Context context, int edge) throws IOException {
-        return open(context, edge, Model.WSP_192);
+        return open(context, edge, defaultModel(edge));
     }
 
     /** Choose the landmark model independently of the detector input size. */
@@ -91,8 +93,12 @@ public final class Face106 implements AutoCloseable {
         }
     }
 
+    private static Model defaultModel(int edge) {
+        return edge == 96 ? Model.NEAR_112 : Model.WSP_192;
+    }
+
     Face106(File models, int edge) throws IOException {
-        this(models, edge, Model.WSP_192);
+        this(models, edge, defaultModel(edge));
     }
 
     Face106(File models, int edge, Model model) throws IOException {
@@ -102,8 +108,8 @@ public final class Face106 implements AutoCloseable {
     Face106(File models, int edge, Model model, int workers) throws IOException {
         if (workers != 1 && workers != 2) throw new IllegalArgumentException("Use 1 or 2 workers");
         if (model == null) throw new IllegalArgumentException("Missing landmark model");
-        if (edge != 160 && edge != 224 && edge != 320 && edge != 480)
-            throw new IllegalArgumentException("Use 160, 224, 320 or 480");
+        if (edge != 96 && edge != 128 && edge != 160 && edge != 224 && edge != 320 && edge != 480)
+            throw new IllegalArgumentException("Use 96, 128, 160, 224, 320 or 480");
         handle = create(new File(models, "yunet.fd").getAbsolutePath(),
                         new File(models, model.file).getAbsolutePath(), edge, workers);
         if (handle == 0) throw new IOException("Cannot initialize FDSDK");

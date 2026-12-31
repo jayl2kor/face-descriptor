@@ -21,7 +21,7 @@ extern "C" JNIEXPORT jint JNICALL Java_org_fdsdk_Replay_run(JNIEnv* env, jclass,
                                                             jint workers, jboolean rgba, jint faces) {
     if (!detector || !mesh || !input || !output ||
         (width == 3840 ? faces != 10 : (faces != 1 && faces != 2)) || (workers != 1 && workers != 2) ||
-        (edge != 160 && edge != 224 && edge != 320 && edge != 480) ||
+        (edge != 96 && edge != 128 && edge != 160 && edge != 224 && edge != 320 && edge != 480) ||
         (width != 360 && width != 720 && width != 1080 && width != 3840) || frames < 1 ||
         frames > 3600 || (fps != 0 && fps != 30))
         return 2;
