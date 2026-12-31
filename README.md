@@ -1,6 +1,33 @@
 # FDSDK
 
-사진과 영상에서 여러 얼굴을 찾고, 같은 영상 안에서 위치를 추적하고, 얼굴 영역을 검게 가린다. C++17로 구현한 CPU 추론기와 C API, Python 바인딩, 명령행 예제를 제공한다. 기본 실행에는 네트워크 연결이나 모델 다운로드가 필요 없다.
+사진과 영상에서 여러 얼굴을 찾고, 같은 영상 안에서 위치를 추적하고, 얼굴별 랜드마크를 추출하거나 얼굴을 검게 가린다. C++17 CPU 추론기와 C API, Android AAR, Python 바인딩을 제공한다. 실행 중 네트워크 연결이나 모델 다운로드가 필요 없다.
+
+## 갤럭시에서 바로 써 보기
+
+**[갤럭시 테스트 APK 다운로드](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.1/fdsdk-galaxy-arm64.apk)** · [배포 파일 전체](https://github.com/jayl2kor/face-descriptor/releases/tag/v0.1.0-android.1) · [SHA-256 확인](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.1/SHA256SUMS.txt)
+
+Android 7.0 이상, 64비트 ARM 앱을 지원하는 기기용이다. APK는 테스트 인증서로 서명했다. [설치 방법과 Kotlin 예제](docs/android-106.md)를 참고한다.
+
+1. 갤럭시에서 APK를 설치한 뒤 **FDSDK 106**을 연다. 확대된 얼굴에 검출 상자와 106점이 표시된다. 사진을 누르면 전체 사진과 얼굴별 확대 화면을 번갈아 볼 수 있다.
+2. **사진 선택**으로 기기의 사진을 확인한다. 최대 10명을 처리한다. 앱은 카메라, 전체 사진 접근, 인터넷 권한을 요청하지 않는다.
+3. **4K 성능 측정**에서 검출 긴 변 320px 또는 480px를 고르고 **측정 시작**을 누른다. CPU 2스레드로 내장 영상을 반복 재생한다. **측정 JSON 공유**로 기종, Android API와 수치만 내보낼 수 있다.
+
+<p>
+  <img src="docs/images/android-106.png" width="254" alt="기본 샘플 얼굴에 106점을 표시한 확대 화면">
+  <img src="docs/images/android-4k.png" width="254" alt="4K 입력에서 검출 크기와 시험 프레임 수를 선택하는 화면">
+</p>
+
+위 화면은 Android 7.0 ARM64 에뮬레이터에서 배포용 APK를 실행해 촬영했다. 4K 측정에는 같은 얼굴을 열 위치에 놓고 움직인 샘플을 사용한다. 실제 카메라와 필터를 연결할 때는 입력 변환과 화면 출력 시간도 측정해야 한다.
+
+| 용도 | 다운로드 | 포함 내용 |
+| --- | --- | --- |
+| 갤럭시에서 설치 후 확인 | [APK](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.1/fdsdk-galaxy-arm64.apk) | 사진 106점 표시와 4K 측정 화면 |
+| Kotlin·Java 앱 연동 | [AAR](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.1/fdsdk-android-arm64.aar) | `org.fdsdk.Face106`, JNI, ARM64 라이브러리, 모델 |
+| C·C++ 연동 및 ADB 측정 | [네이티브 ZIP](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.1/fdsdk-android-arm64-106.zip) | 헤더, 공유 라이브러리, 모델, 예제, 4K 입력, 측정 도구 |
+
+## 성능과 검증 범위
+
+[CPU 2코어 성능 보고서 다운로드](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.1/fdsdk-106-report.html) · 샘플 사진과 검출 크기별 측정 결과를 포함한다. 내려받은 HTML 파일을 브라우저에서 열면 된다.
 
 **현재 단계는 실험용 SDK 0.1이다.** 일반 영상에는 `adaptive`, 사진에는 `photo`, 작은 얼굴이 중요한 오프라인 검토에는 `accurate`를 우선 권한다. 원본을 공개하기 전에는 결과를 검수해야 한다. 실기기와 각도별 검증 상태는 [구현 결과와 사양 대조표](docs/12-implementation-results.md)에 정리했다.
 
@@ -93,7 +120,7 @@ with Detector("fast", input_long=320) as detector, Mesh(workers=2, detector=dete
 
 ## 시험과 배포
 
-Android NDK r28c와 API 24 ARM64 사용자 모드 에뮬레이션으로 기능을 확인했다. Android와 iOS 실기기 성능은 미측정이다. Linux에서 위 Python 환경을 활성화하고 `ANDROID_NDK_HOME`을 설정한 후 `tools/package-android.sh`를 실행하면 4K 시험 입력을 포함한 `dist/fdsdk-android-arm64-106.zip`을 만든다.
+Android NDK r28c와 API 24 ARM64 사용자 모드 에뮬레이션으로 네이티브 기능을 확인했다. Android와 iOS 실기기 성능은 미측정이다. Linux에서 [Android 빌드 환경](docs/android-106.md#소스에서-다시-빌드하기)을 준비하고 `tools/package-galaxy.sh`를 실행하면 APK, AAR, 네이티브 ZIP과 체크섬을 `dist/`에 만든다. 네이티브 ZIP만 필요할 때는 `tools/package-android.sh`를 실행한다.
 
 [측정 명령과 결과](docs/12-implementation-results.md) · [원래 연구 계획](docs/00-executive-summary.md) · [모델 출처와 권리](models/NOTICE.md) · [기기별 빌드 도구](tools/build-mobile.sh)
 
