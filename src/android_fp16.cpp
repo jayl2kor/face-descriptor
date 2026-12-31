@@ -123,10 +123,13 @@ void attention::crop_luma(const fd_image& im, const Roi& roi, uint16_t* dst, int
 
 void attention::run_half(const fd_image& im, const Roi& roi, fd_landmark_result& out, float* work,
                          const uint16_t* weights, const uint16_t* tail, Workers* pair, bool mono,
-                         bool close_up) {
+                         bool close_up, bool lite) {
+    if (lite)
+        return Network<uint16_t, lite_side>::run(im, roi, out, reinterpret_cast<uint16_t*>(work),
+                                                 weights, tail, pair, true);
     if (close_up)
-        return Network<uint16_t, true>::run(im, roi, out, reinterpret_cast<uint16_t*>(work), weights,
-                                            tail, pair, true);
+        return Network<uint16_t, near_side>::run(im, roi, out, reinterpret_cast<uint16_t*>(work),
+                                                 weights, tail, pair, true);
     Network<uint16_t>::run(im, roi, out, reinterpret_cast<uint16_t*>(work), weights, tail, pair, mono);
 }
 } // namespace fd::mesh

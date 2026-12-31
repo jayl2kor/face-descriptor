@@ -12,7 +12,7 @@
         }                                                                                               \
     } while (0)
 int main(int argc, char** argv) {
-    CHECK((argc >= 3 && argc <= 6) && fd_abi_version() == FD_ABI_VERSION);
+    CHECK((argc >= 3 && argc <= 7) && fd_abi_version() == FD_ABI_VERSION);
     fd_options opt;
     fd_engine* engine = NULL;
     fd_result r;
@@ -110,10 +110,11 @@ int main(int argc, char** argv) {
     for (int model = 3; model < argc; ++model) {
         CHECK(fd_create(argv[1], &opt, &engine) == FD_OK);
         CHECK(fd_mesh_create_for_engine(engine, argv[model], 2, &mesh) == FD_OK);
-        CHECK(fd_mesh_input_size(mesh) == (model == 5 ? 112 : 192));
+        CHECK(fd_mesh_input_size(mesh) == (model == 6 ? 80 : model == 5 ? 112 : 192));
         CHECK(!strcmp(fd_mesh_model_name(mesh), model == 3   ? "FAST_192"
                                                 : model == 4 ? "WSP_192"
-                                                             : "NEAR_112"));
+                                                : model == 5 ? "NEAR_112"
+                                                             : "LITE_80"));
         im.height = 360;
         const size_t bytes = fd_memory_bytes(engine) + fd_mesh_memory_bytes(mesh);
         CHECK(bytes <= 4000000);

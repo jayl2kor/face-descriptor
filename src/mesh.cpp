@@ -380,12 +380,13 @@ struct fd_mesh {
     std::unique_ptr<float[]> weights;
     std::unique_ptr<uint16_t[]> half;
     std::unique_ptr<uint16_t[]> tail;
-    bool compact = false, mono = false, close_up = false;
+    bool compact = false, mono = false, close_up = false, lite = false;
     size_t weights_count() const {
-        return close_up  ? attention::near_features
-               : mono    ? attention::mono_features
-               : compact ? attention::features
-                         : hot_count;
+        return lite       ? attention::lite_features
+               : close_up ? attention::near_features
+               : mono     ? attention::mono_features
+               : compact  ? attention::features
+                          : hot_count;
     }
     size_t tail_count() const {
         return close_up  ? attention::near_outputs
@@ -470,11 +471,14 @@ struct fd_mesh {
 #ifdef FD_ARM_FP16
                 if (half)
                     return attention::run_half(image, roi, out, scratch, half.get(), tail.get(), pair,
-                                               mono, close_up);
+                                               mono, close_up, lite);
 #endif
+                if (lite)
+                    return attention::Network<float, attention::lite_side>::run(
+                        image, roi, out, scratch, weights.get(), tail.get(), pair, true);
                 if (close_up)
-                    return attention::Network<float, true>::run(image, roi, out, scratch, weights.get(),
-                                                                tail.get(), pair, true);
+                    return attention::Network<float, attention::near_side>::run(
+                        image, roi, out, scratch, weights.get(), tail.get(), pair, true);
                 attention::Network<float>::run(image, roi, out, scratch, weights.get(), tail.get(), pair,
                                                mono);
             };
@@ -530,7 +534,8 @@ static int create_mesh(fd_engine* engine, const char* path, int workers, fd_mesh
     try {
         std::unique_ptr<fd_mesh> mesh(new fd_mesh);
         fd::ModelReader model(path);
-        mesh->close_up = model.type("FDNA0106");
+        mesh->lite = model.type("FDSL0106");
+        mesh->close_up = mesh->lite || model.type("FDNA0106");
         mesh->mono = mesh->close_up || model.type("FDWY0106");
         mesh->compact = mesh->mono || model.type("FDMA0106");
         if (!mesh->compact && !model.type("FDM20002"))
@@ -585,15 +590,18 @@ void fd_mesh_destroy(fd_mesh* mesh) {
     delete mesh;
 }
 int fd_mesh_input_size(const fd_mesh* mesh) {
+    if (mesh && mesh->lite)
+        return attention::lite_side;
     return mesh ? (mesh->close_up ? attention::near_side : mesh->compact ? 192 : 256) : 0;
 }
 const char* fd_mesh_model_name(const fd_mesh* mesh) {
     if (!mesh)
         return "none";
-    return mesh->close_up  ? "NEAR_112"
-           : mesh->mono    ? "WSP_192"
-           : mesh->compact ? "FAST_192"
-                           : "STANDARD_256";
+    return mesh->lite       ? "LITE_80"
+           : mesh->close_up ? "NEAR_112"
+           : mesh->mono     ? "WSP_192"
+           : mesh->compact  ? "FAST_192"
+                            : "STANDARD_256";
 }
 size_t fd_mesh_memory_bytes(const fd_mesh* mesh) {
     if (!mesh)

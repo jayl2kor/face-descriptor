@@ -9,7 +9,8 @@ void pose(const Roi& roi, const float* z, fd_landmark_result& out);
 namespace attention {
 // WSP keeps the original coordinate system, sampling the central face
 // without the 32-pixel context margin on each side.
-constexpr int luma_side = 128, near_side = 112;
+constexpr int luma_side = 128, near_side = 112, lite_side = 80;
+constexpr int lite_span = 128;
 constexpr size_t face_weights = 175152, iris_weights = 119296;
 constexpr size_t features = face_weights + 2 * iris_weights;
 constexpr size_t face_rows = 1 + 104 * 2 + 6 + 2 * 71 * 2;
@@ -18,6 +19,9 @@ constexpr size_t unique_rows = 427;
 constexpr size_t mono_stem = (1 + 9) * 16;
 constexpr size_t mono_features = features + mono_stem;
 constexpr size_t near_features = mono_stem + face_weights - 16 * 28;
+// The distilled network has one fewer residual at each of 32, 64 and 128 channels.
+constexpr size_t lite_removed = 32 * (32 + 12) + 64 * (64 + 12) + 128 * (128 + 12);
+constexpr size_t lite_features = near_features - lite_removed;
 constexpr size_t near_eye = 8 * 8 * 32;
 constexpr size_t near_outputs = unique_rows * 289 + 4 * (near_eye + 1) + face_rows;
 constexpr size_t mono_outputs = unique_rows * 289 + 4 * 129 + face_rows;
@@ -29,17 +33,18 @@ void crop_luma(const fd_image&, const Roi&, uint16_t*, int, int, int);
 
 #ifdef FD_ARM_FP16
 void run_half(const fd_image&, const Roi&, fd_landmark_result&, float*, const uint16_t*, const uint16_t*,
-              Workers*, bool, bool);
+              Workers*, bool, bool, bool);
 #endif
 
 // The face head and both eye heads use the same pointwise/depthwise kernels.
 // Only the two iris centers use local attention. No landmark is interpolated
 // from other output coordinates.
-template <class T, bool close_up = false> struct Network {
-    static constexpr int crop_side = close_up ? near_side : luma_side;
+template <class T, int crop_side = luma_side> struct Network {
+    static constexpr bool lite = crop_side == lite_side;
+    static constexpr bool close_up = lite || crop_side == near_side;
     using V = Vector<T>;
     static constexpr int lanes = vector_width<T>;
-    static constexpr int plane = 48 * 48 * 32;
+    static constexpr int plane = lite ? 32 * 32 * 32 : 48 * 48 * 32;
     static constexpr int scratch = workspace_floats - plane;
     static_assert(plane * 2 + 2 * 8192 <= workspace_floats);
 
@@ -243,54 +248,74 @@ template <class T, bool close_up = false> struct Network {
                          const uint16_t* tail, bool mono, int size) {
         [[maybe_unused]] const T* first = m;
         T* data = a + plane;
-        if (!sync)
+        if (!sync && !lite)
             std::copy_n(a, size * size * 32, data);
         T* tmp = a + (sync ? 3 : 2) * plane + lane * 8192;
         Band band{sync ? a : data, data, tmp, lane, sync};
         // Keep the first tensor alive for both eye windows.
-        if (sync) {
-            const int y = lane * size / 2;
-            residual<32>(a, data, tmp, size, size, y, y + size / 2, m);
-            sync->wait();
-            band.src = data;
-            band.dst = data + plane;
-            residual<32>(band.src, band.dst, tmp, size, size, y, y + size / 2, m);
-            band.advance();
+        if constexpr (lite) {
+            // The two lanes have already joined after the stem. One lane
+            // runs the compact trunk, then both read the same predictions.
+            if (lane != 0) {
+                sync->wait();
+                return nullptr;
+            }
+            constexpr int eye_size = lite_side / 4, reduced = eye_size / 2;
+            static_assert(reduced <= 12 && reduced % 2 == 0);
+            residual<32>(a, data, tmp, eye_size, eye_size, 0, eye_size, m);
+            reduce<32, 64>(data, data, tmp, eye_size, eye_size, 0, reduced, m);
+            // Pad only after downsampling to restore the teacher's 12x12 grid.
+            band = Band{data, a + eye_size * eye_size * 32, tmp, 0, nullptr};
+            band.template extend<reduced, (12 - reduced) / 2>();
+            residual<64>(band.src, band.src, tmp, 12, 12, 0, 12, m);
+            reduce<64, 128>(band.src, band.src, tmp, 12, 12, 0, 6, m);
+            residual<128>(band.src, band.src, tmp, 6, 6, 0, 6, m);
+            band.template extend<6, 3, 128>();
         } else {
-            two_blocks<32>(data, tmp, size, m);
+            if (sync) {
+                const int y = lane * size / 2;
+                residual<32>(a, data, tmp, size, size, y, y + size / 2, m);
+                sync->wait();
+                band.src = data;
+                band.dst = data + plane;
+                residual<32>(band.src, band.dst, tmp, size, size, y, y + size / 2, m);
+                band.advance();
+            } else {
+                two_blocks<32>(data, tmp, size, m);
+            }
+            if constexpr (close_up) {
+                // Retain 28x28 for eye alignment. Expand to the original grid
+                // only after the expensive 128-channel blocks on the 8x8 map.
+                static_assert(near_side == 112 && 28 * 28 * 32 + 16 * 16 * 64 <= plane);
+                const int y = lane * 7;
+                reduce<32, 64>(band.src, band.dst, tmp, 28, 28, y, sync ? y + 7 : 14, m);
+                band.advance();
+                if (!sync)
+                    band.dst = a + 28 * 28 * 32;
+                band.template extend<14, 1>();
+                band.template stage<64, 64>(16, m);
+                band.template stage<64, 128>(8, m);
+                band.template extend<8, 2, 128>();
+            } else if (size == 32) {
+                const int y = lane * 8;
+                reduce<32, 64>(band.src, band.dst, tmp, 32, 32, y, sync ? y + 8 : 16, m);
+                band.advance();
+                // The compact eye tensor leaves enough space in the first
+                // plane for a 20x20 feature map on the single-thread path.
+                static_assert(32 * 32 * 32 + 20 * 20 * 64 <= plane && luma_side == 128);
+                if (!sync)
+                    band.dst = a + 32 * 32 * 32;
+                band.template extend<16>();
+                band.template stage<64, 64>(20, m);
+                band.template extend<20>();
+                if (!sync)
+                    band.dst = band.src;
+            } else {
+                band.template stage<32, 64>(24, m);
+            }
+            if constexpr (!close_up)
+                band.template stage<64, 128>(12, m);
         }
-        if constexpr (close_up) {
-            // Retain 28x28 for eye alignment. Expand to the original grid
-            // only after the expensive 128-channel blocks on the 8x8 map.
-            static_assert(near_side == 112 && 28 * 28 * 32 + 16 * 16 * 64 <= plane);
-            const int y = lane * 7;
-            reduce<32, 64>(band.src, band.dst, tmp, 28, 28, y, sync ? y + 7 : 14, m);
-            band.advance();
-            if (!sync)
-                band.dst = a + 28 * 28 * 32;
-            band.template extend<14, 1>();
-            band.template stage<64, 64>(16, m);
-            band.template stage<64, 128>(8, m);
-            band.template extend<8, 2, 128>();
-        } else if (size == 32) {
-            const int y = lane * 8;
-            reduce<32, 64>(band.src, band.dst, tmp, 32, 32, y, sync ? y + 8 : 16, m);
-            band.advance();
-            // The compact eye tensor leaves enough space in the first
-            // plane for a 20x20 feature map on the single-thread path.
-            static_assert(32 * 32 * 32 + 20 * 20 * 64 <= plane && luma_side == 128);
-            if (!sync)
-                band.dst = a + 32 * 32 * 32;
-            band.template extend<16>();
-            band.template stage<64, 64>(20, m);
-            band.template extend<20>();
-            if (!sync)
-                band.dst = band.src;
-        } else {
-            band.template stage<32, 64>(24, m);
-        }
-        if constexpr (!close_up)
-            band.template stage<64, 128>(12, m);
         if (lane == 0) {
             T* p = band.src;
             reduce<128, 128>(p, p, tmp, 12, 12, 0, 6, m);
@@ -298,7 +323,7 @@ template <class T, bool close_up = false> struct Network {
             reduce<128, 128>(p, p, tmp, 6, 6, 0, 3, m);
             two_blocks<128>(p, tmp, 3, m);
             shrink<128>(p, tmp, 3, m);
-            assert(m - first == face_weights - 2096);
+            assert(m - first == face_weights - 2096 - (lite ? lite_removed : 0));
             if (mono) {
                 const uint16_t* map = tail + (close_up ? near_outputs : mono_outputs) - face_rows;
                 float unique[unique_rows];
@@ -359,11 +384,22 @@ template <class T, bool close_up = false> struct Network {
     }
 
     static void sample_eye(const T* a, T* data, const Window& win, int size) {
-        for (int j = 0; j < 16; ++j) {
-            for (int i = 0; i < 16; ++i) {
-                float u = win.x * 0.25f + (i - 7.5f) * win.ux + (j - 7.5f) * win.vx - 0.5f;
-                float v = win.y * 0.25f + (i - 7.5f) * win.uy + (j - 7.5f) * win.vy - 0.5f;
-                T* d = data + (16 * j + i) * 32;
+        constexpr int grid = lite ? 8 : 16;
+        for (int j = 0; j < grid; ++j) {
+            for (int i = 0; i < grid; ++i) {
+                float u, v;
+                if constexpr (lite) {
+                    // Sample eight aligned positions per axis directly in
+                    // the retained feature map, in the 192px coordinate system.
+                    const float x = (i - 3.5f) * 8, y = (j - 3.5f) * 8;
+                    constexpr float factor = float(lite_side / 4) / lite_span;
+                    u = (win.x + x * win.ux + y * win.vx - 96) * factor + 23.5f;
+                    v = (win.y + x * win.uy + y * win.vy - 96) * factor + 23.5f;
+                } else {
+                    u = win.x * 0.25f + (i - 7.5f) * win.ux + (j - 7.5f) * win.vx - 0.5f;
+                    v = win.y * 0.25f + (i - 7.5f) * win.uy + (j - 7.5f) * win.vy - 0.5f;
+                }
+                T* d = data + (grid * j + i) * 32;
                 if (!(u >= 0 && v >= 0 && u <= 47 && v <= 47)) {
                     std::fill_n(d, 32, T{});
                     continue;
@@ -421,7 +457,8 @@ template <class T, bool close_up = false> struct Network {
         sample_eye(a, data, win, size);
         float xy[2];
         if constexpr (close_up) {
-            pool_eye(data, data);
+            if constexpr (!lite)
+                pool_eye(data, data);
             regress<near_eye>(data, tail + eye * 2 * (near_eye + 1), xy, 2);
         } else {
             eye_cnn(data, m, tail, eye, xy);
@@ -440,9 +477,12 @@ template <class T, bool close_up = false> struct Network {
         // scale = box long side / 128. At 96 source pixels both faces in
         // a typical 360p close-up can still use the 128px luminance crop.
         const int size = close_up || (mono && roi.scale >= 0.75f) ? crop_side / 4 : 48;
+        Roi sample = roi;
+        if constexpr (lite)
+            sample.scale *= float(lite_span) / lite_side;
         auto start = [&](T* work, int lane) {
             if (size == crop_side / 4)
-                return stem<1>(im, roi, a, work, weights, lane, pair != nullptr);
+                return stem<1>(im, sample, a, work, weights, lane, pair != nullptr);
             return stem<3>(im, roi, a, work, weights + (mono ? mono_stem : 0), lane, pair != nullptr);
         };
         if (pair) {

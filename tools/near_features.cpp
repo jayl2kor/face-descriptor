@@ -34,9 +34,10 @@ void write(const float* data, size_t n) {
 
 int main(int argc, char** argv) {
     using RGB = Network<float>;
-    using Near = Network<float, true>;
+    using Near = Network<float, near_side>;
     Model ref, candidate;
-    if (argc != 3 || !ref.load(argv[1], false) || !candidate.load(argv[2], true))
+    const bool labels = argc == 3 && std::strcmp(argv[2], "--labels") == 0;
+    if (argc != 3 || !ref.load(argv[1], false) || (!labels && !candidate.load(argv[2], true)))
         return 2;
     std::vector<float> scratch(workspace_floats);
     auto* a = scratch.data();
@@ -47,6 +48,18 @@ int main(int argc, char** argv) {
         float desired[face_rows], predicted[face_rows];
         auto* m = RGB::stem<3>(im, roi, a, a, ref.weights.data(), 0, false);
         RGB::body(a, m, 0, nullptr, desired, ref.tail.data(), false, 48);
+        if (labels) {
+            // Distillation uses the original presence logit, including on
+            // negative crops. Teacher iris targets only exist for detections.
+            float gaze[4]{};
+            if (desired[0] >= 0)
+                for (int i = 0; i < 2; ++i)
+                    RGB::iris(a, a + RGB::plane, ref.weights.data() + face_weights,
+                              ref.tail.data() + face_rows * 289, desired, i, gaze + 2 * i, 48);
+            write(desired, face_rows);
+            write(gaze, 4);
+            continue;
+        }
         m = Near::stem<1>(im, roi, a, a, candidate.weights.data(), 0, false);
         constexpr int size = near_side / 4;
         const auto* embedding =

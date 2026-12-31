@@ -9,6 +9,8 @@ from fdsdk.fixtures import board, portrait
 
 MODEL = ROOT / "models/mesh-192.fd"
 WSP = ROOT / "models/mesh-192-wsp.fd"
+NEAR = ROOT / "models/mesh-112.fd"
+LITE = ROOT / "models/mesh-80.fd"
 
 
 def test_attention_matches_source_face_and_iris_outputs():
@@ -76,8 +78,9 @@ def test_small_face_retry_still_requires_visible_features():
         assert mesh.predict(blank, face).count == 0
 
 
-def test_wsp_rejects_out_of_range_head_with_valid_checksum(tmp_path):
-    data = bytearray(WSP.read_bytes())
+@pytest.mark.parametrize("model", [WSP, NEAR, LITE])
+def test_rejects_out_of_range_head_with_valid_checksum(tmp_path, model):
+    data = bytearray(model.read_bytes())
     data[-2:] = (427).to_bytes(2, "little")
     checksum = 2166136261
     for byte in data[12:]:
@@ -135,16 +138,14 @@ def test_wsp_luma_formats_with_padding_and_tilt():
                 np.testing.assert_array_equal(p.xy, q.xy)
 
 
-NEAR = ROOT / "models/mesh-112.fd"
-
-
 @pytest.mark.parametrize("edge", [96, 128, 160, 224, 320, 480])
-def test_near_two_people_and_separate_eye_locations(edge):
+@pytest.mark.parametrize("model", [NEAR, LITE])
+def test_near_two_people_and_separate_eye_locations(edge, model):
     image = cv2.imread(str(ROOT / "tests/data/duo.jpg"))[32:1312, 26:746].copy()
     with (
         Detector("fast", input_long=edge, hold_frames=0) as detector,
-        Mesh(NEAR, workers=1, detector=detector) as near,
-        Mesh(NEAR, workers=2) as pair,
+        Mesh(model, workers=1, detector=detector) as near,
+        Mesh(model, workers=2) as pair,
         Mesh(MODEL) as ref,
     ):
         detected = detector.detect(image, 0)
@@ -191,3 +192,29 @@ def test_near_rechecks_one_disappearing_face_without_reusing_its_points():
             face = result.faces[0]
             assert face.id == remaining_id and face.last_detection_us == ts
             assert face.source != 2 and m.predict(frame, face).count == 106
+
+
+@pytest.mark.parametrize("fraction", [0.60, 0.75, 0.90])
+@pytest.mark.parametrize("angle", [-15, 0, 15])
+def test_lite_large_portrait_and_blank(fraction, angle):
+    # Manual 96 x 115 box from fixtures.board. Keep the natural background.
+    scale = 720 * fraction / 96
+    center = (225, 119.5)
+    rotation = cv2.getRotationMatrix2D(center, angle, scale)
+    rotation[:, 2] += [360 - center[0], 640 - center[1]]
+    frame = cv2.warpAffine(portrait(), rotation, (720, 1280))
+    with (
+        Detector("fast", input_long=96, hold_frames=0) as d,
+        Mesh(LITE, detector=d) as model,
+        Mesh(MODEL) as teacher,
+    ):
+        result = d.detect(frame, 0)
+        assert result.count == result.available == 1
+        face = result.faces[0]
+        assert face.source != 2 and face.last_detection_us == 0
+        a = model.predict(frame, face)
+        b = teacher.predict(frame, face)
+        assert a.count == b.count == 106 and np.isfinite(a.xy).all()
+        delta = np.linalg.norm(a.xy - b.xy, axis=1) / np.hypot(face.width, face.height)
+        assert delta.mean() < 0.035 and delta[-2:].max() < 0.025
+        assert model.predict(np.zeros_like(frame), face).count == 0
