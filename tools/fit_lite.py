@@ -208,14 +208,17 @@ class Lite(nn.Module):
         z = F.linear(u, self.head[:, 1:], self.head[:, 0])
         return z.index_select(1, self.indices), eye
 
-    def store(self, path, eyes):
+    def arrays(self):
         arrays = [self.b, self.start.permute(1, 2, 3, 0), self.a]
         for stage in [*self.stages, self.end]:
             for block in stage:
                 arrays.extend(block.arrays())
         arrays.append(self.head)
+        return arrays
+
+    def store(self, path, eyes):
         data = np.concatenate(
-            [t.detach().numpy().ravel() for t in arrays] + [eyes.ravel()]
+            [t.detach().numpy().ravel() for t in self.arrays()] + [eyes.ravel()]
         ).astype("<f2")
         if data.size != 282271 or not np.isfinite(data).all():
             raise ValueError("Unexpected model size or non-finite weights")
@@ -335,7 +338,7 @@ def distill(folder, output):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("extractor", type=Path)
-    p.add_argument("--output", type=Path, default=ROOT / "models/mesh-80.fd")
+    p.add_argument("--output", type=Path, default=ROOT / ".cache/mesh-80-seed.fd")
     args = p.parse_args()
     cv2.setNumThreads(1)
     with TemporaryDirectory() as tmp:

@@ -373,6 +373,49 @@ void pose(const Roi& roi, const float* z, fd_landmark_result& out) {
     out.roll = std::atan2(right.y, right.x) * degrees;
     out.pose_valid = 1;
 }
+
+// Recenter each Lite iris on dark detail lost when downsampling to 80px.
+// The small sampling grid follows the eye corners in the original image.
+// Use less vertical correction because lashes can be darker than the iris.
+static void refine_irises(const fd_image& im, float* points) {
+    constexpr int rx = 4, ry = 5, n = (2 * rx + 1) * (2 * ry + 1);
+    const int step = im.format < FD_BGRA ? 3 : im.format < FD_NV12 ? 4 : 1;
+    for (int eye = 0; eye < 2; ++eye) {
+        const float* lid = points + 2 * (45 + 8 * eye);
+        float* iris = points + 2 * (104 + eye);
+        const float ux = .04f * (lid[8] - lid[0]), uy = .04f * (lid[9] - lid[1]);
+        const float margin = ry * (std::abs(ux) + std::abs(uy)) + 1;
+        if (!(ux * ux + uy * uy >= .1f && iris[0] >= margin && iris[1] >= margin &&
+              iris[0] + margin < im.width && iris[1] + margin < im.height))
+            continue;
+        uint8_t values[n];
+        int total = 0, k = 0;
+        for (int j = -ry; j <= ry; ++j) {
+            const float cx = iris[0] - j * uy, cy = iris[1] + j * ux;
+            for (int i = -rx; i <= rx; ++i) {
+                const int x = int(cx + i * ux), y = int(cy + i * uy);
+                const auto* p = im.planes[0] + ptrdiff_t(y) * im.strides[0] + x * step;
+                values[k] = p[step > 1];
+                total += values[k++];
+            }
+        }
+        // Uniform neighborhoods give a zero correction. The positive floor
+        // in the denominator damps noisy changes in low contrast.
+        const int level = total / n + 20;
+        int sum = n * 2, dx = 0, dy = 0;
+        k = 0;
+        for (int j = -ry; j <= ry; ++j)
+            for (int i = -rx; i <= rx; ++i) {
+                const int w = std::max(0, level - values[k++]);
+                sum += w;
+                dx += i * w;
+                dy += j * w;
+            }
+        const float u = float(dx) / sum, v = .5f * dy / sum;
+        iris[0] += u * ux - v * uy;
+        iris[1] += u * uy + v * ux;
+    }
+}
 } // namespace fd::mesh
 
 using namespace fd::mesh;
@@ -504,6 +547,8 @@ struct fd_mesh {
                 }
                 infer();
             }
+            if (lite && out.count == 106)
+                refine_irises(image, out.points);
             return;
         }
         forward(image, roi, count, out, scratch, split);

@@ -37,7 +37,10 @@
 
 학습용 얼굴은 NASA Goddard Space Flight Center, NASA / James Blair의 [2017년 단체 사진](https://commons.wikimedia.org/wiki/File:2017_NASA_Astronaut_Candidate_Class_at_Ellington_Field_%2844253677894%29.jpg)([CC BY 2.0](https://creativecommons.org/licenses/by/2.0/))에서 잘라서 회전, 반전, 확대·축소, 부분 가림, 위치, 변형, 밝기와 흐림을 바꿨다. 원본 사진과 학습용 입력은 배포 파일에 넣지 않는다.
 
-- 80px 변환본 SHA-256 `c43fef9fd104d462edfb068c4c69f33c065664f3ddeec02d195b83a3b97a5080`
+시험판 7에서는 시험판 6의 80px 모델을 [추가 학습](../tools/fit_stable.py)했다. 위 2017년 사진의 12개 얼굴과 NASA의 [1996년 사진](https://commons.wikimedia.org/wiki/File:Group_portrait_of_1996_astronaut_candidates.jpg) 및 [2000년 사진](https://commons.wikimedia.org/wiki/File:NASA_Astronaut_Group_18.jpg)에서 자른 60개 얼굴을 사용했다. 밝기, 흐림, 기울기, 잘림과 위치를 바꾼 입력에 256px·192px 두 모델의 좌표를 투영했다. 2000년 사진 17명의 홍채 중심을 수기로 표시해 눈 회귀식을 보정했다. 사진 원본이나 학습 패치는 배포하지 않는다.
+
+- 시험판 7의 80px 모델 SHA-256 `b5adddf54d0bee1b7fdb389c73d1efe80c319c00888fcc71820a8ee71a126ffe`
+- 시험판 6의 80px 모델 SHA-256 `c43fef9fd104d462edfb068c4c69f33c065664f3ddeec02d195b83a3b97a5080`
 
 ## 개발용 파일
 
@@ -46,6 +49,7 @@
 - [NASA 우주비행사 Eileen Collins 사진](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.astronaut)은 공개 도메인 자료다. 소스 테스트에 원본 PNG를 넣었다. 반복 배치는 크기·지연 회귀용이다.
 - [NASA Group 21](https://commons.wikimedia.org/wiki/File:NASA_Group_21.jpg)과 [2013 class of NASA astronauts](https://commons.wikimedia.org/wiki/File:2013_class_of_NASA_astronauts.jpg)는 NASA 공개 도메인 자료다. 두 사진에 같은 인물이 포함된다. `tests/data/duo.jpg`는 NASA Group 21 원본의 두 인물을 포함하는 영역(x=3072, y=200, 1152×2048)을 756×1344로 줄인 공개 도메인 시험 자료다. APK와 ZIP의 2명 입력은 이 사진에서 가로 위치를 이동한 네 프레임이다.
 - [2017 NASA Astronaut Candidate Class at Ellington Field](https://commons.wikimedia.org/wiki/File:2017_NASA_Astronaut_Candidate_Class_at_Ellington_Field_%2844253677894%29.jpg)는 NASA Goddard Space Flight Center, NASA / James Blair, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) 자료다. 검증에 축소, 화면 자르기와 수평 이동을 적용했다. 112px 보정과 80px 학습에 사용해 두 모델의 독립 평가에서 제외했다. 원본 파일은 배포하지 않는다.
+- NASA의 [2004년 사진](https://commons.wikimedia.org/wiki/File:2004_class_of_astronauts.jpg)과 [2025년 사진](https://commons.wikimedia.org/wiki/File:2025_Astronaut_Candidate_Class.jpg)은 시험판 7의 검증용이다. 각 사진에서 10명씩 잘라 홍채 중심을 표시하고 위치, 크기, 기울기와 밝기를 바꿔 영상을 만들었다. 두 사진을 학습에 쓰지 않았다. 위 1996·2000년 사진과 이 두 사진은 각 파일 설명에 공개 도메인으로 표시되어 있다. [NASA 이미지 이용 안내](https://www.nasa.gov/nasa-brand-center/images-and-media/)를 참고한다.
 - [BlazeFace short-range](https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazeFace%20Model%20Card%20%28Short%20Range%29.pdf)는 별도 비교군으로만 사용한다.
 
 사진은 위에 설명한 모델 개발과 기능 시험에 사용했다. NASA 또는 사진 속 인물의 보증이나 제품 추천을 의미하지 않는다. 원본 코드, 배포 가중치, 원학습 데이터, 실제 처리할 영상의 권리는 별도로 검토해야 한다. 원학습 데이터의 상업적 이용 권리와 개별 제품의 배포 적합성은 현재 미확정이다.

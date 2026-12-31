@@ -23,6 +23,26 @@ ASSETS = {
         "https://upload.wikimedia.org/wikipedia/commons/7/77/2017_NASA_Astronaut_Candidate_Class_at_Ellington_Field_%2844253677894%29.jpg",
         "0c5acf2924bfe40a7441e0ea627a43d5ff6cecbbfad8dfd6bb9a779086e807a2",
     ),
+    "nasa1996": (
+        ".cache/nasa1996.jpg",
+        "https://upload.wikimedia.org/wikipedia/commons/b/b3/Group_portrait_of_1996_astronaut_candidates.jpg",
+        "a01251ec7e312cace3a2824965994aae90ffe6e565b27e9eb9112f9bec954940",
+    ),
+    "nasa2000": (
+        ".cache/nasa2000.jpg",
+        "https://upload.wikimedia.org/wikipedia/commons/c/cc/NASA_Astronaut_Group_18.jpg",
+        "3796646082835fbfe9fce86c487ca85d1a4b3266ee0b54763069aef4e4ed184e",
+    ),
+    "nasa2004": (
+        ".cache/nasa2004.jpg",
+        "https://upload.wikimedia.org/wikipedia/commons/0/0f/2004_class_of_astronauts.jpg",
+        "fb729afa0cd174f73a64c5407579a6f49058122d74235f45a3b8ceef9bde7fb3",
+    ),
+    "nasa2025": (
+        ".cache/nasa2025.jpg",
+        "https://upload.wikimedia.org/wikipedia/commons/3/3f/2025_Astronaut_Candidate_Class.jpg",
+        "260fbc9428b162a1a00bda67e3b5cff5ecd3d9a3d2d5ab51ff3aef3947127205",
+    ),
     "canonical": (
         ".cache/canonical.obj",
         "https://raw.githubusercontent.com/google-ai-edge/mediapipe/master/mediapipe/modules/face_geometry/data/canonical_face_model.obj",
