@@ -1,6 +1,6 @@
 # 03. 모델 비교와 첫 후보 선정
 
-[요약](00-executive-summary.md) · [18개 모델·구현 상세](../research/model-comparison.csv) · [측정별 조건 40건](../research/benchmark-references.csv)
+[요약](00-executive-summary.md) · [18개 모델·구현 상세](../research/model-comparison.csv) · [측정별 조건 38건](../research/benchmark-references.csv)
 
 **첫 검증은 YuNet 계열과 BlazeFace 단거리 모델로 시작한다.** YuNet은 해상도 변화와 CPU 비용을 추적하기 쉽다. BlazeFace는 작은 고정 입력에서의 지연을 확인할 비교군이다. 사용 권한이 있는 환경에서만 SCRFD-500M을 추가해 작은 얼굴 성능과 비용의 차이를 확인한다. 세 모델의 역할이 달라 속도 순위를 매기지 않는다.
 

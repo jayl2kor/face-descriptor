@@ -41,4 +41,4 @@ Phase 1은 E1·E2와 E3의 첫 비교까지다. **2ms 추론에 성공해도 전
 | 문헌과 성능 근거 | [02 문헌](02-literature-review.md) · [03 모델](03-model-comparison.md) · [04 실행기](04-inference-runtime-comparison.md) |
 | 수용 기준 | [05 데이터와 권리](05-datasets-and-licensing.md) · [06 요구사항](06-requirements.md) · [07 벤치마크](07-benchmark-protocol.md) |
 | 설계와 실행 | [08 세 가지 구조](08-architecture-proposals.md) · [09 실험](09-experiment-plan.md) · [10 로드맵](10-development-roadmap.md) · [11 위험과 미결 사항](11-risks-and-open-questions.md) |
-| 구조화 자료 | [모델 18개](../research/model-comparison.csv) · [공개 측정 40건](../research/benchmark-references.csv) · [논문·보고서 44편](../research/paper-references.csv) · [사용 조건 30건](../research/license-matrix.csv) |
+| 구조화 자료 | [모델 18개](../research/model-comparison.csv) · [공개 측정 38건](../research/benchmark-references.csv) · [논문·보고서 44편](../research/paper-references.csv) · [사용 조건 30건](../research/license-matrix.csv) |

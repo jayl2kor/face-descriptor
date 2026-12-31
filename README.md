@@ -4,6 +4,8 @@
 
 **현재 단계는 실험용 SDK 0.1이다.** 일반 영상에는 `adaptive`, 사진에는 `photo`, 작은 얼굴이 중요한 오프라인 검토에는 `accurate`를 우선 권한다. 원본을 공개하기 전에는 결과를 검수해야 한다. 실기기와 각도별 검증 상태는 [구현 결과와 사양 대조표](docs/12-implementation-results.md)에 정리했다.
 
+**CPU 2스레드에서 검출기와 랜드마크의 합산 메모리는 3.46MB다.** Linux 2코어, 4K 30fps, 검출 320×192의 2분 시험에서 3,600프레임 모두 10명 전원의 106점을 반환했다. 랜드마크는 평균 9.43ms, P95 11.38ms로 매 프레임 10ms 목표에는 미달했다. 실기기는 미측정이다. [최신 결과와 한계](docs/16-compact-106.md) · [106점 확대 보기](benchmarks/compact/sample.html) · [이전 측정](docs/15-two-core-106.md)
+
 ## 바로 실행하기
 
 Linux x86-64 번들에는 바로 쓸 수 있는 공유 라이브러리가 포함되어 있다. 압축 해제 후 해당 폴더에서 `export FDSDK_LIB="$PWD/dist/linux-x86_64/lib/libfdsdk.so"`를 설정하고 아래 Python 예제로 이동한다. AVX2와 FMA를 지원하면 `linux-avx2` 경로를 선택할 수 있다. 직접 빌드한 결과를 사용하려면 `unset FDSDK_LIB`를 실행한다.
@@ -53,6 +55,22 @@ with Detector("adaptive", max_faces=64) as detector, Mesh() as mesh:
 
 검출만 하는 경우 `Mesh`를 만들지 않아도 된다. 영상은 스트림마다 엔진 한 개에 증가하는 마이크로초 타임스탬프를 전달한다. 사진에는 타임스탬프를 생략한다. 엔진과 메시 인스턴스는 한 번에 한 스레드에서만 호출한다.
 
+### 4K 영상에서 검출과 106점 처리에 메모리 공유하기
+
+C에서는 검출기 생성 후 `fd_mesh_create_for_engine(detector, mesh_path, 2, &mesh)`로 한 번 연결한다. 같은 쌍의 함수는 순서대로 호출한다. 두 작업 스레드에는 호출 스레드가 포함된다. 예측한 얼굴이나 점이 빠진 결과를 걸러내는 절차는 [필터 연결 예제](examples/filter106.cpp)를 참고한다.
+
+```python
+from fdsdk import Detector, Mesh
+
+with Detector("fast", input_long=320) as detector, Mesh(workers=2, detector=detector) as mesh:
+    result = detector.detect((y, uv), timestamp_us=0, fmt="nv12")
+    faces = [face for face in result if face.source != 2]
+    marks = mesh.predict_batch((y, uv), faces, 106, fmt="nv12")
+    print(detector.memory + mesh.memory, [mark.count for mark in marks])
+```
+
+`y`와 `uv`는 호출자가 제공한 NV12 평면이다. 예제의 합계는 SDK 모델, 상태 및 작업 공간의 바이트 수다. 고해상도나 다른 종횡비를 쓰면 버퍼가 커질 수 있다.
+
 ## 모드 선택
 
 | 이름 | 기본 전역 입력 긴 변 | 기본 상한 | 용도와 비용 |
@@ -75,6 +93,8 @@ with Detector("adaptive", max_faces=64) as detector, Mesh() as mesh:
 
 ## 시험과 배포
 
+Android NDK r28c와 API 24 ARM64 사용자 모드 에뮬레이션으로 기능을 확인했다. Android와 iOS 실기기 성능은 미측정이다. Linux에서 위 Python 환경을 활성화하고 `ANDROID_NDK_HOME`을 설정한 후 `tools/package-android.sh`를 실행하면 4K 시험 입력을 포함한 `dist/fdsdk-android-arm64-106.zip`을 만든다.
+
 [측정 명령과 결과](docs/12-implementation-results.md) · [원래 연구 계획](docs/00-executive-summary.md) · [모델 출처와 권리](models/NOTICE.md) · [기기별 빌드 도구](tools/build-mobile.sh)
 
 ```sh
@@ -84,3 +104,5 @@ tools/build-mobile.sh native
 ```
 
 Apple 도구가 갖춰진 Mac에서는 `tools/build-mobile.sh macos` 또는 `tools/build-mobile.sh ios`로 정적 라이브러리를 빌드한다. Android는 `ANDROID_NDK_HOME`을 설치된 NDK 경로로 설정한 후 `tools/build-mobile.sh android`를 실행한다. 각 플랫폼의 실제 검증 범위는 결과 문서를 따른다.
+
+`PYTHON=.venv/bin/python tools/package-ios.sh`를 실행하면 Xcode 프로젝트 생성 스크립트, 앱 소스, 모델, 4K 입력이 든 `dist/fdsdk-ios-arm64-106.zip`을 만든다. [iPhone에서 측정](docs/ios-106.md)과 [Android에서 측정](docs/android-106.md)은 동일한 CPU 벤치마크를 사용한다.
