@@ -20,7 +20,7 @@ Session* session(jlong value) {
 
 extern "C" JNIEXPORT jlong JNICALL Java_org_fdsdk_Face106_create(JNIEnv* env, jclass, jstring detector,
                                                                  jstring mesh, jint edge) {
-    if (!detector || !mesh || (edge != 320 && edge != 480))
+    if (!detector || !mesh || (edge != 224 && edge != 320 && edge != 480))
         return 0;
     std::unique_ptr<Session> s(new (std::nothrow) Session);
     fd_options options{};

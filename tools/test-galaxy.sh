@@ -55,4 +55,13 @@ assert d["edge"] == 480 and d["workers"] == 2 and d["paired_workspace"]
 assert d["slots"] == d["all_106_frames"] == 2 and d["mesh_ok"] == 20
 assert 0 < d["sdk_bytes"] <= 4_000_000
 print("4K replay with 10 x 106 points per frame OK")
+for w in (360, 720, 1080):
+    for edge, short in ((224, 128), (320, 192), (480, 288)):
+        r = json.loads(Path(f"{sys.argv[1]}-{w}-{edge}").read_text())
+        assert (r["width"], r["height"], r["network"]) == (w, w * 16 // 9, [short, edge])
+        assert r["workers"] == 2 and r["paired_workspace"] and r["process_every_frame"]
+        assert r["slots"] == r["all_106_frames"] == r["mesh_ok"] == 4
+        assert r["predicted_frames"] == r["skipped"] == 0
+        assert 0 < r["sdk_bytes"] <= 4_000_000
+print("Portrait replays at 360p/720p/1080p x 224/320/480 OK")
 PY

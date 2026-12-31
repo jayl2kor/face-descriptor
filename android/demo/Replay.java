@@ -6,14 +6,14 @@ import java.io.IOException;
 final class Replay {
     static { System.loadLibrary("fdsdk_replay"); }
 
-    static void measure(File models, File input, File output, int edge, int frames, int fps)
+    static void measure(File models, File input, File output, int width, int edge, int frames, int fps)
             throws IOException {
         int status = run(new File(models, "yunet.fd").getAbsolutePath(),
                          new File(models, "mesh.fd").getAbsolutePath(),
-                         input.getAbsolutePath(), output.getAbsolutePath(), edge, frames, fps);
-        if (status != 0) throw new IOException("4K 재생 실패 (코드 " + status + ")");
+                         input.getAbsolutePath(), output.getAbsolutePath(), width, edge, frames, fps);
+        if (status != 0) throw new IOException("샘플 재생 실패 (코드 " + status + ")");
     }
 
     private static native int run(String detector, String mesh, String input, String output,
-                                  int edge, int frames, int fps);
+                                  int width, int edge, int frames, int fps);
 }

@@ -43,6 +43,10 @@ cp "$aar/jni/$abi/"*.so "$app/lib/$abi/"
 cp tests/data/astronaut.png "$app/assets/"
 unzip -p dist/fdsdk-android-arm64-106.zip fdsdk-android-arm64-106/input.nv12 > "$app/assets/input.nv12"
 test "$(wc -c < "$app/assets/input.nv12")" -eq 49766400
+for width in 360 720 1080; do
+    unzip -p dist/fdsdk-android-arm64-106.zip "fdsdk-android-arm64-106/input-$width.nv12" \
+        > "$app/assets/input-$width.nv12"
+done
 build_bridge "$app/lib/$abi/libfdsdk_replay.so" -DFD_REPLAY_LIBRARY \
     tools/live_bench.cpp android/demo/replay_jni.cpp
 javac --release 8 -encoding UTF-8 -classpath "$platform:$aar/classes.jar" \

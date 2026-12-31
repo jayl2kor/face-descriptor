@@ -45,7 +45,10 @@ public final class GalaxyActivity extends Activity {
     private Photo photo;
     private int focus;
     private Button sample, choose, measure, share;
-    private Spinner edge, duration;
+    private static final int[] EDGES = {224, 320, 480};
+    private static final int[] WIDTHS = {720, 1080, 360, 3840};
+    private static final int[] FRAMES = {600, 300, 300, 3600};
+    private Spinner input, edge, duration;
     private ProgressBar progress;
     private String json;
     private boolean measuring, interrupted;
@@ -91,17 +94,19 @@ public final class GalaxyActivity extends Activity {
         });
 
         LinearLayout bench = card(body);
-        text(bench, "4K 성능 측정", 22, INK, true);
-        text(bench, "얼굴 10개 × 106점  ·  4K NV12 반복 재생", 14, MUTED, false);
-        edge = spinner(bench, "검출 긴 변 320px", "검출 긴 변 480px");
-        duration = spinner(bench, "300프레임 · 30fps · 10초+",
-                "300프레임 · 최대 속도", "3,600프레임 · 30fps · 2분+");
+        text(bench, "검출과 106점 성능 측정", 21, INK, true);
+        text(bench, "모든 프레임에서 얼굴별 106점을 계산합니다.\nNV12 재생 · 카메라 읽기 시간 제외", 14, MUTED, false);
+        input = spinner(bench, "720 × 1280 · 1명", "1080 × 1920 · 1명",
+                "360 × 640 · 1명", "3840 × 2160 · 10명");
+        edge = spinner(bench, "검출 긴 변 224px", "검출 긴 변 320px", "검출 긴 변 480px");
+        duration = spinner(bench, "600프레임 · 30fps · 20초+", "300프레임 · 최대 속도",
+                "300프레임 · 30fps · 10초+", "3,600프레임 · 30fps · 2분+");
         measure = button(row(bench), "측정 시작", true);
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setIndeterminate(true);
         progress.setVisibility(View.GONE);
         bench.addView(progress, -1, dp(12));
-        report = text(bench, "목표는 매 프레임 랜드마크 10ms 이내, SDK 메모리 4MB 이하입니다.", 15, INK, false);
+        report = text(bench, "세로 영상에서 224px를 선택하면 128 × 224로 검출합니다. 작은 얼굴은 320·480px와 비교해 보세요.", 15, INK, false);
         report.setTextIsSelectable(true);
         share = button(row(bench), "측정 JSON 공유", false);
         share.setVisibility(View.GONE);
@@ -120,7 +125,7 @@ public final class GalaxyActivity extends Activity {
             showPhoto(data.getData());
     }
 
-    private int selectedEdge() { return edge.getSelectedItemPosition() == 0 ? 320 : 480; }
+    private int selectedEdge() { return EDGES[edge.getSelectedItemPosition()]; }
 
     private void showPhoto(Uri uri) {
         int pixels = selectedEdge();
@@ -162,7 +167,8 @@ public final class GalaxyActivity extends Activity {
 
     private void benchmark() {
         int pixels = selectedEdge();
-        int frames = duration.getSelectedItemPosition() == 2 ? 3600 : 300;
+        int width = WIDTHS[input.getSelectedItemPosition()];
+        int frames = FRAMES[duration.getSelectedItemPosition()];
         int fps = duration.getSelectedItemPosition() == 1 ? 0 : 30;
         measuring = true;
         interrupted = false;
@@ -170,7 +176,7 @@ public final class GalaxyActivity extends Activity {
         report.setText(frames + "프레임을 처리 중입니다. 측정 중에는 이 화면을 유지해 주세요.");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         execute(report, () -> {
-            JSONObject result = replay(pixels, frames, fps);
+            JSONObject result = replay(width, pixels, frames, fps);
             String summary = summarize(result);
             return () -> {
                 if (interrupted) {
@@ -184,19 +190,20 @@ public final class GalaxyActivity extends Activity {
         });
     }
 
-    private JSONObject replay(int pixels, int frames, int fps) throws IOException, JSONException {
+    private JSONObject replay(int width, int pixels, int frames, int fps) throws IOException, JSONException {
         File models = Face106.prepareModels(this);
         File raw = File.createTempFile("replay-", ".nv12", getCacheDir());
         File output = null;
         try {
-            try (InputStream in = getAssets().open("input.nv12");
+            String sampleName = width == 3840 ? "input.nv12" : "input-" + width + ".nv12";
+            try (InputStream in = getAssets().open(sampleName);
                  FileOutputStream out = new FileOutputStream(raw)) {
                 byte[] buffer = new byte[65536];
                 int count;
                 while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
             }
             output = File.createTempFile("bench-", ".json", getCacheDir());
-            Replay.measure(models, raw, output, pixels, frames, fps);
+            Replay.measure(models, raw, output, width, pixels, frames, fps);
             try (BufferedReader reader = new BufferedReader(
                     new InputStreamReader(new FileInputStream(output), "UTF-8"))) {
                 String line = reader.readLine();
@@ -210,25 +217,29 @@ public final class GalaxyActivity extends Activity {
     }
 
     private static String summarize(JSONObject data) throws JSONException {
+        JSONArray net = data.getJSONArray("network");
+        JSONArray wall = data.getJSONArray("wall_ms");
         JSONArray lm = data.getJSONArray("landmarks_ms");
         int n = data.getInt("slots");
         return String.format(Locale.KOREA,
-                "랜드마크 10ms · SDK 4MB   %s\n" +
-                "검출 %dpx  ·  %s\n" +
-                "10명 전원 106점   %d / %d\n" +
-                "랜드마크 10ms 이내   %d / %d\n" +
-                "첫 호출   %.2f ms  ·  평균   %.2f ms\n" +
-                "P95   %.2f ms  ·  최대   %.2f ms\n" +
-                "SDK 메모리   %,d B\n\n" +
-                "검출 포함 P95   %.2f ms\n" +
-                "대기 포함 P95   %.2f ms\n" +
-                "대기 포함 10ms 이내   %d / %d",
-                data.getBoolean("landmarks_and_memory_pass") ? "통과" : "미달",
-                data.getInt("edge"), data.getInt("fps_target") == 0 ? "최대 속도" : "30fps",
-                data.getInt("all_106_frames"), n, data.getInt("all_landmarks_within_10ms"), n,
-                data.getDouble("first_landmarks_ms"), lm.getDouble(0), lm.getDouble(2), lm.getDouble(4),
-                data.getLong("sdk_bytes"), data.getJSONArray("wall_ms").getDouble(2),
-                data.getJSONArray("arrival_ms").getDouble(2), data.getInt("all_106_within_10ms"), n);
+                "%d × %d → %d × %d  ·  %s\n" +
+                "%s  ·  CPU %d스레드\n\n" +
+                "호출 평균   %.2f ms  ·  P95   %.2f ms\n" +
+                "얼굴 위치 평균   %.2f ms\n" +
+                "106점 평균   %.2f ms  ·  P95   %.2f ms\n" +
+                "첫 호출   %.2f ms  ·  최대   %.2f ms\n" +
+                "%d명 전원 106점   %d / %d\n" +
+                "대기 포함 5ms 이내   %d / %d\n" +
+                "대기 포함 10ms 이내   %d / %d\n" +
+                "SDK 메모리   %,d B",
+                data.getInt("width"), data.getInt("height"), net.getInt(0), net.getInt(1),
+                data.getInt("fps_target") == 0 ? "최대 속도" : "30fps",
+                data.getString("backend"), data.getInt("workers"),
+                wall.getDouble(0), wall.getDouble(2), data.getJSONArray("detect_ms").getDouble(0),
+                lm.getDouble(0), lm.getDouble(2), data.getDouble("first_call_ms"), wall.getDouble(4),
+                data.getInt("expected_faces"), data.getInt("all_106_frames"), n,
+                data.getInt("all_106_within_5ms"), n, data.getInt("all_106_within_10ms"), n,
+                data.getLong("sdk_bytes"));
     }
 
     private interface Work { Runnable run() throws Exception; }
@@ -255,7 +266,7 @@ public final class GalaxyActivity extends Activity {
     }
 
     private void setBusy(boolean busy) {
-        for (View v : new View[]{sample, choose, measure, edge, duration, share}) v.setEnabled(!busy);
+        for (View v : new View[]{sample, choose, measure, input, edge, duration, share}) v.setEnabled(!busy);
         progress.setVisibility(busy && measuring ? View.VISIBLE : View.GONE);
         measure.setText(busy && measuring ? "측정 중…" : "측정 시작");
     }

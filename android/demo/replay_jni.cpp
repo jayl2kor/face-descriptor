@@ -17,8 +17,10 @@ struct Path {
 
 extern "C" JNIEXPORT jint JNICALL Java_org_fdsdk_Replay_run(JNIEnv* env, jclass, jstring detector,
                                                             jstring mesh, jstring input, jstring output,
-                                                            jint edge, jint frames, jint fps) {
-    if (!detector || !mesh || !input || !output || (edge != 320 && edge != 480) || frames < 1 ||
+                                                            jint width, jint edge, jint frames,
+                                                            jint fps) {
+    if (!detector || !mesh || !input || !output || (edge != 224 && edge != 320 && edge != 480) ||
+        (width != 360 && width != 720 && width != 1080 && width != 3840) || frames < 1 ||
         frames > 3600 || (fps != 0 && fps != 30))
         return 2;
     Path network(env, detector);
@@ -36,15 +38,26 @@ extern "C" JNIEXPORT jint JNICALL Java_org_fdsdk_Replay_run(JNIEnv* env, jclass,
     FILE* file = std::fopen(result.value, "wb");
     if (!file)
         return 7;
-    char count[16];
+    const bool group = width == 3840;
+    char count[16], w[16], h[16], size[16];
+    std::snprintf(w, sizeof(w), "%d", width);
+    std::snprintf(h, sizeof(h), "%d", group ? 2160 : width * 16 / 9);
+    std::snprintf(size, sizeof(size), "%d", edge);
     std::snprintf(count, sizeof(count), "%d", frames);
-    const char* args[] = {"FDSDK",     network.value,
-                          model.value, raw.value,
-                          "3840",      "2160",
-                          "0",         edge == 320 ? "320" : "480",
-                          count,       fps == 30 ? "30" : "0",
-                          "10",        "2",
-                          "10",        "every"};
+    const char* args[] = {"FDSDK",
+                          network.value,
+                          model.value,
+                          raw.value,
+                          w,
+                          h,
+                          "0",
+                          size,
+                          count,
+                          fps == 30 ? "30" : "0",
+                          "10",
+                          "2",
+                          group ? "10" : "1",
+                          "every"};
     int rc;
     try {
         rc = fd_replay(14, args, file);

@@ -43,7 +43,7 @@ public final class Face106 implements AutoCloseable {
 
     private long handle;
 
-    /** Load once off the UI thread. Supported detector long edges are 320 and 480. */
+    /** Load once off the UI thread. Supported detector long edges are 224, 320 and 480. */
     public static Face106 open(Context context, int edge) throws IOException {
         return new Face106(prepareModels(context), edge);
     }
@@ -73,7 +73,8 @@ public final class Face106 implements AutoCloseable {
     }
 
     Face106(File models, int edge) throws IOException {
-        if (edge != 320 && edge != 480) throw new IllegalArgumentException("Use 320 or 480");
+        if (edge != 224 && edge != 320 && edge != 480)
+            throw new IllegalArgumentException("Use 224, 320 or 480");
         handle = create(new File(models, "yunet.fd").getAbsolutePath(),
                         new File(models, "mesh.fd").getAbsolutePath(), edge);
         if (handle == 0) throw new IOException("Cannot initialize FDSDK");
@@ -107,6 +108,15 @@ public final class Face106 implements AutoCloseable {
             throw new IllegalArgumentException("Missing YUV layout or timestamp");
         evaluate(pixels, width, height, stride, format == Yuv.NV12 ? 4 : 5,
                  rotation, timestampUs, out);
+    }
+
+    /** Direct RGBA8888, top row first. Stride is in bytes. No Bitmap or frame copy. */
+    public synchronized void processRgba(ByteBuffer pixels, int width, int height, int stride,
+                                         int rotation, long timestampUs, Result out) {
+        if (out == null) throw new IllegalArgumentException("Missing output");
+        out.clear();
+        if (timestampUs < 0) throw new IllegalArgumentException("Missing timestamp");
+        evaluate(pixels, width, height, stride, 3, rotation, timestampUs, out);
     }
 
     private void evaluate(ByteBuffer pixels, int width, int height, int stride, int format,

@@ -77,7 +77,33 @@ public final class Smoke {
         } catch (IllegalStateException expected) {
             // Expected.
         }
-        Replay.measure(models, input, new File(args[2]), 480, 2, 0);
+        Replay.measure(models, input, new File(args[2]), WIDTH, 480, 2, 0);
+        File portrait = new File(input.getParentFile(), "input-720.nv12");
+        ByteBuffer frame = ByteBuffer.allocateDirect(720 * 1280 * 3 / 2);
+        try (FileInputStream in = new FileInputStream(portrait); Face106 session = new Face106(models, 224)) {
+            while (frame.hasRemaining()) check(in.getChannel().read(frame) > 0);
+            frame.flip();
+            session.process(frame, 720, 1280, 720, Face106.Yuv.NV12, 0, 0, result);
+            check(result.size() == 1 && result.complete() && result.pointCount(0) == 106);
+            check(session.memoryBytes() > 0 && session.memoryBytes() <= 4_000_000);
+            ByteBuffer rgba = ByteBuffer.allocateDirect(720 * 1280 * 4);
+            for (int i = 0; i < 720 * 1280; ++i) {
+                byte y = frame.get(i);
+                rgba.put(y).put(y).put(y).put((byte) 255);
+            }
+            rgba.flip();
+            session.processRgba(rgba, 720, 1280, 2880, 0, 33333, result);
+            check(result.size() == 1 && result.pointCount(0) == 106 && rgba.position() == 0);
+            invalid(() -> session.processRgba(rgba, 720, 1280, 720, 0, 66666, result));
+            invalid(() -> session.processRgba(rgba, 720, 1280, 2880, 0, -1, result));
+        }
+        for (int w : new int[]{360, 720, 1080}) {
+            File raw = new File(input.getParentFile(), "input-" + w + ".nv12");
+            for (int edge : new int[]{224, 320, 480}) {
+                File out = new File(args[2] + "-" + w + "-" + edge);
+                Replay.measure(models, raw, out, w, edge, 4, 0);
+            }
+        }
         System.out.println("Java/JNI direct NV12, NV21, empty frame, invalid input, reset and close OK");
     }
 }
