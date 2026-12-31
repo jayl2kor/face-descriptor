@@ -3,12 +3,13 @@
 set -eu
 cd "$(dirname "$0")"
 export LD_LIBRARY_PATH="$PWD/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-case "${3:-112}" in
+case "${3:-80}" in
+    80) mesh=mesh-80.fd ;;
     112) mesh=mesh-112.fd ;;
     wsp) mesh=mesh-192-wsp.fd ;;
     192) mesh=mesh-192.fd ;;
     256) mesh=mesh.fd ;;
-    *) echo "Choose 112, wsp, 192 or 256" >&2; exit 2 ;;
+    *) echo "Choose 80, 112, wsp, 192 or 256" >&2; exit 2 ;;
 esac
 case "${4:-1}" in 1|2) ;; *) echo "Choose 1 or 2 CPU threads" >&2; exit 2 ;; esac
 case "${5:-nv12}" in nv12|rgba) ;; *) echo "Choose nv12 or rgba" >&2; exit 2 ;; esac

@@ -50,6 +50,15 @@ def test_no_drop_replay_deadlines(tmp_path, expected):
     assert r["sdk_bytes"] <= r["memory_limit_bytes"] == 4_000_000
     assert r["first_complete"] == (expected == 10)
     assert 0 < r["first_landmarks_ms"] <= r["first_call_ms"]
+    assert r["landmark_budget_ms"] == 3
+    assert r["landmarks_over_10ms"] <= r["landmarks_over_3ms"] <= 5
+    assert r["all_landmarks_within_3ms"] <= r["all_landmarks_within_10ms"]
+    assert r["all_landmarks_within_3ms"] == (
+        5 - r["landmarks_over_3ms"] if expected == 10 else 0
+    )
+    assert r["landmarks_3ms_and_memory_pass"] == (
+        expected == 10 and r["first_landmarks_ms"] <= 3 and not r["landmarks_over_3ms"]
+    )
     assert r["landmarks_over_10ms"] <= r["wall_over_10ms"]
     assert r["all_106_within_10ms"] <= r["all_landmarks_within_10ms"]
     assert r["all_landmarks_within_10ms"] == (

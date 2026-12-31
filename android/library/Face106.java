@@ -21,7 +21,9 @@ public final class Face106 implements AutoCloseable {
         /** 128px luminance core for large faces, full 192px RGB for small faces. */
         WSP_192("mesh-192-wsp.fd"),
         /** Compact 106-point regressor for one or two large faces. */
-        NEAR_112("mesh-112.fd");
+        NEAR_112("mesh-112.fd"),
+        /** Lower latency, reduced spatial detail. Trained for close 1-2 person video. */
+        LITE_80("mesh-80.fd");
 
         final String file;
         Model(String file) { this.file = file; }
@@ -53,7 +55,7 @@ public final class Face106 implements AutoCloseable {
 
     private long handle;
 
-    /** Load once off the UI thread. Uses NEAR_112 at 96px, otherwise WSP_192. Runs on the caller. */
+    /** Load once off the UI thread. Uses LITE_80 at 96px, otherwise WSP_192. Runs on the caller. */
     public static Face106 open(Context context, int edge) throws IOException {
         return open(context, edge, defaultModel(edge));
     }
@@ -94,7 +96,7 @@ public final class Face106 implements AutoCloseable {
     }
 
     private static Model defaultModel(int edge) {
-        return edge == 96 ? Model.NEAR_112 : Model.WSP_192;
+        return edge == 96 ? Model.LITE_80 : Model.WSP_192;
     }
 
     Face106(File models, int edge) throws IOException {

@@ -126,11 +126,14 @@ public final class Smoke {
                     Replay.measure(models, duo, report, w, edge, 4, 0, Face106.Model.WSP_192, 1, rgba, 2);
                     Replay.measure(models, duo, new File(report + "-near"), w, edge, 4, 0,
                                    Face106.Model.NEAR_112, 1, rgba, 2);
+                    Replay.measure(models, duo, new File(report + "-lite"), w, edge, 4, 0,
+                                   Face106.Model.LITE_80, 1, rgba, 2);
                 }
                 for (Face106.Model model : Face106.Model.values()) {
                     File out = new File(args[2] + "-" + w + "-" + edge + "-" + model.name());
                     Replay.measure(models, raw, out, w, edge, 4, 0, model, 1, false, 1);
-                    if (model == Face106.Model.WSP_192 || model == Face106.Model.NEAR_112) {
+                    if (model == Face106.Model.WSP_192 || model == Face106.Model.NEAR_112 ||
+                            model == Face106.Model.LITE_80) {
                         Replay.measure(models, raw, new File(out + "-rgba"), w, edge, 4, 0, model, 1, true, 1);
                         Replay.measure(models, raw, new File(out + "-pair"), w, edge, 4, 0, model, 2, false, 1);
                     }

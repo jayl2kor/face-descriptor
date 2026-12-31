@@ -176,6 +176,7 @@ int fd_replay(int argc, const char* const* argv, FILE* output) {
     int complete = 0, passed = 0, over = 0, wall_over = 0;
     int passed10 = 0, over10 = 0, wall_over10 = 0;
     int landmarks_passed = 0, landmarks_over = 0;
+    int landmarks_within3 = 0, landmarks_over3 = 0;
     double first_call_ms = 0, first_landmarks_ms = 0;
     bool first_complete = false;
     std::vector<fd_landmark_result> points(dense);
@@ -246,6 +247,11 @@ int fd_replay(int argc, const char* const* argv, FILE* output) {
         const auto available = fps ? start + offset(i) : begin;
         const bool timely = finish - available <= std::chrono::milliseconds(5);
         const bool mesh_timely = finish - detected <= std::chrono::milliseconds(10);
+        // One deadline for the current frame's entire batch, including
+        // output validation. Never credit a partial or empty detection.
+        const bool within3 = finish - detected <= std::chrono::milliseconds(3);
+        landmarks_within3 += full && within3;
+        landmarks_over3 += dense && !within3;
         landmarks_passed += full && mesh_timely;
         landmarks_over += dense && !mesh_timely;
         complete += full;
@@ -331,6 +337,14 @@ int fd_replay(int argc, const char* const* argv, FILE* output) {
     std::fprintf(output, ",\"pinned_caller\":%d,\"pinned_worker\":%d", cores.caller, cores.worker);
 #endif
     const size_t sdk_bytes = fd_memory_bytes(detector) + fd_mesh_memory_bytes(raw);
+    std::fprintf(output,
+                 ",\"landmark_budget_ms\":3,\"landmarks_over_3ms\":%d,\"all_landmarks_within_3ms\":%d,"
+                 "\"landmarks_3ms_and_memory_pass\":%s",
+                 landmarks_over3, landmarks_within3,
+                 first_complete && first_landmarks_ms <= 3 && landmarks_within3 == slots &&
+                         sdk_bytes <= 4000000
+                     ? "true"
+                     : "false");
     std::fprintf(output,
                  ",\"paired_workspace\":%s,\"sdk_bytes\":%zu,\"memory_limit_bytes\":4000000,"
                  "\"first_complete\":%s,\"first_landmarks_ms\":%.6f,"

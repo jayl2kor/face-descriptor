@@ -46,7 +46,8 @@ public final class GalaxyActivity extends Activity {
     private int focus;
     private Button sample, choose, measure, share;
     private static final Face106.Model[] MODELS = {
-        Face106.Model.NEAR_112, Face106.Model.WSP_192, Face106.Model.FAST_192, Face106.Model.STANDARD_256
+        Face106.Model.LITE_80, Face106.Model.NEAR_112, Face106.Model.WSP_192,
+        Face106.Model.FAST_192, Face106.Model.STANDARD_256
     };
     private static final int[] EDGES = {96, 128, 160, 224, 320, 480};
     private static final int[] WIDTHS = {720, 720, 1080, 1080, 360, 360, 3840};
@@ -105,7 +106,7 @@ public final class GalaxyActivity extends Activity {
                 "360 × 640 · 1명", "360 × 640 · 2명", "3840 × 2160 · 10명");
         edge = spinner(bench, "검출 96px · 근거리", "검출 128px · 근거리", "검출 긴 변 160px",
                 "검출 긴 변 224px", "검출 긴 변 320px", "검출 긴 변 480px");
-        landmark = spinner(bench, "106점 112px · 근거리", "106점 WSP · 128/192px",
+        landmark = spinner(bench, "106점 80px · 고속", "106점 112px · 근거리", "106점 WSP · 128/192px",
                 "106점 192px · 컬러", "106점 256px · 기존");
         workers = spinner(bench, "CPU 1스레드", "CPU 2스레드");
         format = spinner(bench, "NV12 · 카메라", "RGBA · 읽기 완료 후");
@@ -251,6 +252,9 @@ public final class GalaxyActivity extends Activity {
                 "호출 평균   %.2f ms  ·  P95   %.2f ms\n" +
                 "얼굴 위치 평균   %.2f ms\n" +
                 "106점 평균   %.2f ms  ·  P95   %.2f ms\n" +
+                "106점 첫 실행   %.3f ms  ·  측정 최대   %.3f ms\n" +
+                "전원 106점 3ms 이내   %d / %d\n" +
+                "106점 3ms · SDK 4MB   %s\n" +
                 "첫 호출   %.2f ms  ·  최대   %.2f ms\n" +
                 "%d명 전원 106점   %d / %d\n" +
                 "호출 5.4ms 이내   %d / %d\n" +
@@ -263,7 +267,10 @@ public final class GalaxyActivity extends Activity {
                 data.getString("landmark_model"), data.getString("input_format"), data.getString("backend"),
                 data.getInt("workers"), data.getDouble("cpu_one_core_pct"), data.getDouble("fps"),
                 wall.getDouble(0), wall.getDouble(2), data.getJSONArray("detect_ms").getDouble(0),
-                lm.getDouble(0), lm.getDouble(2), data.getDouble("first_call_ms"), wall.getDouble(4),
+                lm.getDouble(0), lm.getDouble(2), data.getDouble("first_landmarks_ms"), lm.getDouble(4),
+                data.getInt("all_landmarks_within_3ms"), n,
+                data.getBoolean("landmarks_3ms_and_memory_pass") ? "통과" : "미달",
+                data.getDouble("first_call_ms"), wall.getDouble(4),
                 data.getInt("expected_faces"), data.getInt("all_106_frames"), n,
                 data.getInt("all_106_wall_within_5400us"), n,
                 data.getInt("all_106_wall_within_6400us"), n,
