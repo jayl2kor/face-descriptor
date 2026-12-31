@@ -58,11 +58,82 @@ def probe(width, edge, model="mesh.fd", workers=2):
     return rows
 
 
-def compare_samples(directory, edges):
+def individual_crops():
+    # The first two photos show the same eight people. Never use group2 here
+    # because its subjects were used for calibration.
+    groups = json.loads((ROOT / "tests/data/groups.json").read_text())
+    for item in groups[:2]:
+        src = cv2.imread(str(ROOT / ".cache" / (item["asset"] + ".jpg")))
+        if src is None:
+            raise FileNotFoundError("Run tools/assets.py group0 group1 first")
+        scale = src.shape[1] / item["preview"][0]
+        for x, y, w, h in item["boxes"]:
+            cx, cy = (x + w / 2) * scale, (y + h / 2) * scale
+            for angle in (-15, 0, 15):
+                # Render a single large face on the same neutral field as probe().
+                transform = cv2.getRotationMatrix2D((cx, cy), angle, 240 / (w * scale))
+                transform[:, 2] += [240 - cx, 240 - cy]
+                im = np.full((1280, 720, 3), 87, np.uint8)
+                im[400:880, 120:600] = cv2.warpAffine(src, transform, (480, 480))
+                height = 240 * h / w
+                yield angle, planes(im, "nv12"), [240, 640 - height / 2, 240, height]
+
+
+def compare_crops(edges, candidate):
+    """Independent detections. A missed face has no coordinate error to average."""
+    cases = list(individual_crops())
+    with (
+        Mesh(ROOT / "models/mesh-192.fd") as rgb,
+        Mesh(ROOT / "models" / candidate) as model,
+    ):
+        for edge in edges:
+            with Detector("fast", input_long=edge, hold_frames=0) as detector:
+                for angle in (-15, 0, 15):
+                    total = hits = extra = retries = complete = reference = 0
+                    changes = []
+                    for tilt, frame, truth in cases:
+                        if tilt != angle:
+                            continue
+                        total += 1
+                        result = detector.detect(frame, fmt="nv12")
+                        retries += int(result.times.calls > 1)
+                        face = match({0: truth}, list(result)).get(0)
+                        hits += int(face is not None)
+                        extra += result.count - int(face is not None)
+                        if face is None:
+                            continue
+                        a = rgb.predict(frame, face, fmt="nv12")
+                        b = model.predict(frame, face, fmt="nv12")
+                        reference += int(a.count == 106)
+                        complete += int(b.count == 106)
+                        if a.count == b.count == 106:
+                            changes.append(
+                                np.linalg.norm(a.xy - b.xy, axis=1)
+                                * (100 / math.hypot(face.width, face.height))
+                            )
+                    yield dict(
+                        edge=edge,
+                        tilt=angle,
+                        faces=total,
+                        matched=hits,
+                        extra=extra,
+                        retries=retries,
+                        candidate=candidate,
+                        candidate_106=complete,
+                        rgb_106=reference,
+                        comparable=len(changes),
+                        delta_pct=float(np.mean(changes)) if changes else None,
+                        iris_pct=float(np.mean(np.array(changes)[:, -2:]))
+                        if changes
+                        else None,
+                    )
+
+
+def compare_samples(directory, edges, candidate):
     """Measure deviation from the RGB head, not ground truth accuracy."""
     with (
         Mesh(ROOT / "models/mesh-192.fd") as rgb,
-        Mesh(ROOT / "models/mesh-192-wsp.fd") as wsp,
+        Mesh(ROOT / "models" / candidate) as wsp,
     ):
         for people, stem in ((1, "input"), (2, "duo")):
             for w in (720, 1080, 360):
@@ -130,12 +201,13 @@ def compare_samples(directory, edges):
                         edge=edge,
                         frames=len(frames),
                         rgb_complete_faces=count[0],
-                        wsp_complete_faces=count[1],
+                        candidate=candidate,
+                        candidate_complete_faces=count[1],
                         mean_delta_pct=avg(deltas),
                         mean_iris_delta_pct=avg(irises),
                         common_steps=len(motion),
                         rgb_motion_pct=avg([step[0] for step in motion]),
-                        wsp_motion_pct=avg([step[1] for step in motion]),
+                        candidate_motion_pct=avg([step[1] for step in motion]),
                     )
 
 
@@ -143,20 +215,33 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--model",
-        choices=("mesh.fd", "mesh-192.fd", "mesh-192-wsp.fd"),
+        choices=("mesh.fd", "mesh-192.fd", "mesh-192-wsp.fd", "mesh-112.fd"),
         default="mesh.fd",
     )
     parser.add_argument("--edges", nargs="+", type=int, default=[224, 320, 480])
     parser.add_argument("--workers", type=int, choices=(1, 2), default=2)
-    parser.add_argument(
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument(
+        "--crops",
+        action="store_true",
+        help="Check individual portraits from group0 and group1",
+    )
+    source.add_argument(
         "--samples",
         type=Path,
         help="Compare 1/2-person NV12 samples in an extracted Android bundle",
     )
     args = parser.parse_args()
     cv2.setNumThreads(1)
+    if args.crops:
+        print(json.dumps(list(compare_crops(args.edges, args.model)), indent=2))
+        raise SystemExit
     if args.samples:
-        print(json.dumps(list(compare_samples(args.samples, args.edges)), indent=2))
+        print(
+            json.dumps(
+                list(compare_samples(args.samples, args.edges, args.model)), indent=2
+            )
+        )
         raise SystemExit
     print(
         json.dumps(

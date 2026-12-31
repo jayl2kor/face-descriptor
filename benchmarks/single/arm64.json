@@ -1,0 +1,289 @@
+{
+  "method": "QEMU user-mode AArch64 -cpu max, first NV12 720x1280 frame, 1 worker. Dynamic guest instruction counts inside libfdsdk.so .text only. These are NOT timings or CPU cycles.",
+  "runs": [
+    {
+      "version": "d8ca482",
+      "model": "mesh.fd",
+      "model_sha256": "f8cde914deb5788dfeec3bc0660c23e2c3dcdcfe2852a9d1135b2726d5add7b8",
+      "android_arm64_lib_sha256": "cc2b1a9435e1a925bb228156291e50710edf9af3089f5a2be5cffda427e79ff1",
+      "linux_x86_64_lib_sha256": "f8dfdfd8498ac5319f7d150f86855ff3b2d0afd3eff43b5f1d43c906ab8342a2",
+      "edge": 224,
+      "one_face": {
+        "detector": 11534689,
+        "landmarks": 29980476,
+        "combined": 41515165
+      },
+      "two_faces": {
+        "detector": 11538514,
+        "landmarks": 59960864,
+        "combined": 71499378
+      }
+    },
+    {
+      "version": "d8ca482",
+      "model": "mesh.fd",
+      "model_sha256": "f8cde914deb5788dfeec3bc0660c23e2c3dcdcfe2852a9d1135b2726d5add7b8",
+      "android_arm64_lib_sha256": "cc2b1a9435e1a925bb228156291e50710edf9af3089f5a2be5cffda427e79ff1",
+      "linux_x86_64_lib_sha256": "f8dfdfd8498ac5319f7d150f86855ff3b2d0afd3eff43b5f1d43c906ab8342a2",
+      "edge": 320,
+      "one_face": {
+        "detector": 24062977,
+        "landmarks": 29980476,
+        "combined": 54043453
+      }
+    },
+    {
+      "version": "d8ca482",
+      "model": "mesh.fd",
+      "model_sha256": "f8cde914deb5788dfeec3bc0660c23e2c3dcdcfe2852a9d1135b2726d5add7b8",
+      "android_arm64_lib_sha256": "cc2b1a9435e1a925bb228156291e50710edf9af3089f5a2be5cffda427e79ff1",
+      "linux_x86_64_lib_sha256": "f8dfdfd8498ac5319f7d150f86855ff3b2d0afd3eff43b5f1d43c906ab8342a2",
+      "edge": 480,
+      "one_face": {
+        "detector": 53599314,
+        "landmarks": 29980476,
+        "combined": 83579790
+      }
+    },
+    {
+      "version": "6505dc1",
+      "model": "mesh-192.fd",
+      "model_sha256": "92a619fb63a3722f89c4ed548d87e5c21fa405240c1445452ab2510b6f3e0950",
+      "android_arm64_lib_sha256": "58dc6eb37b42b2fa34fc61927c7244e37bda7cf4cca04766339046df27b9ad4e",
+      "linux_x86_64_lib_sha256": "5041251899c071e430a5a44792f119effa5cdd69da3b56f0149e6d530ee77c6c",
+      "edge": 224,
+      "one_face": {
+        "detector": 11534853,
+        "landmarks": 13014537,
+        "combined": 24549390
+      },
+      "two_faces": {
+        "detector": 11538678,
+        "landmarks": 26029004,
+        "combined": 37567682
+      }
+    },
+    {
+      "version": "6505dc1",
+      "model": "mesh-192.fd",
+      "model_sha256": "92a619fb63a3722f89c4ed548d87e5c21fa405240c1445452ab2510b6f3e0950",
+      "android_arm64_lib_sha256": "58dc6eb37b42b2fa34fc61927c7244e37bda7cf4cca04766339046df27b9ad4e",
+      "linux_x86_64_lib_sha256": "5041251899c071e430a5a44792f119effa5cdd69da3b56f0149e6d530ee77c6c",
+      "edge": 320,
+      "one_face": {
+        "detector": 24063189,
+        "landmarks": 13014537,
+        "combined": 37077726
+      }
+    },
+    {
+      "version": "6505dc1",
+      "model": "mesh-192.fd",
+      "model_sha256": "92a619fb63a3722f89c4ed548d87e5c21fa405240c1445452ab2510b6f3e0950",
+      "android_arm64_lib_sha256": "58dc6eb37b42b2fa34fc61927c7244e37bda7cf4cca04766339046df27b9ad4e",
+      "linux_x86_64_lib_sha256": "5041251899c071e430a5a44792f119effa5cdd69da3b56f0149e6d530ee77c6c",
+      "edge": 480,
+      "one_face": {
+        "detector": 53599606,
+        "landmarks": 13014537,
+        "combined": 66614143
+      }
+    },
+    {
+      "version": "4ba2555",
+      "model": "mesh-192-wsp.fd",
+      "model_sha256": "bdab31b70201eb8a79b0c798797c9983c194b36d5a6fc81d0247bee7f92d541f",
+      "android_arm64_lib_sha256": "a025a11e97f01666458485bd9d56c9edf96623d5ffda34380122f7abcf9a591a",
+      "linux_x86_64_lib_sha256": "2c9c230ee3b2e5798a2c41c1d912c54e7fc615eee167b8d1470487082a20b084",
+      "edge": 224,
+      "one_face": {
+        "detector": 6906218,
+        "landmarks": 6446640,
+        "combined": 13352858
+      },
+      "two_faces": {
+        "detector": 6910043,
+        "landmarks": 12893217,
+        "combined": 19803260
+      }
+    },
+    {
+      "version": "4ba2555",
+      "model": "mesh-192-wsp.fd",
+      "model_sha256": "bdab31b70201eb8a79b0c798797c9983c194b36d5a6fc81d0247bee7f92d541f",
+      "android_arm64_lib_sha256": "a025a11e97f01666458485bd9d56c9edf96623d5ffda34380122f7abcf9a591a",
+      "linux_x86_64_lib_sha256": "2c9c230ee3b2e5798a2c41c1d912c54e7fc615eee167b8d1470487082a20b084",
+      "edge": 320,
+      "one_face": {
+        "detector": 14308266,
+        "landmarks": 6446640,
+        "combined": 20754906
+      }
+    },
+    {
+      "version": "4ba2555",
+      "model": "mesh-192-wsp.fd",
+      "model_sha256": "bdab31b70201eb8a79b0c798797c9983c194b36d5a6fc81d0247bee7f92d541f",
+      "android_arm64_lib_sha256": "a025a11e97f01666458485bd9d56c9edf96623d5ffda34380122f7abcf9a591a",
+      "linux_x86_64_lib_sha256": "2c9c230ee3b2e5798a2c41c1d912c54e7fc615eee167b8d1470487082a20b084",
+      "edge": 480,
+      "one_face": {
+        "detector": 31904050,
+        "landmarks": 6446640,
+        "combined": 38350690
+      }
+    },
+    {
+      "version": "v0.1.0-android.4",
+      "model": "mesh-112.fd",
+      "model_sha256": "e679b14dd55af1ecd9075bda6f93562a532b0c12362e114d094e139bd457870f",
+      "android_arm64_lib_sha256": "73cc05b74672fd3cd6b5181ad6fcdbb4aa877e7146f39b049ae42c78de6d6c5f",
+      "linux_x86_64_lib_sha256": "0828f363ad060f6eeaf533e9f008cf402cafcd32b3fd22291b914c61c7206030",
+      "edge": 96,
+      "one_face": {
+        "detector": 1523793,
+        "landmarks": 3913169,
+        "combined": 5436962
+      },
+      "two_faces": {
+        "detector": 1527384,
+        "landmarks": 7826262,
+        "combined": 9353646
+      }
+    },
+    {
+      "version": "v0.1.0-android.4",
+      "model": "mesh-112.fd",
+      "model_sha256": "e679b14dd55af1ecd9075bda6f93562a532b0c12362e114d094e139bd457870f",
+      "android_arm64_lib_sha256": "73cc05b74672fd3cd6b5181ad6fcdbb4aa877e7146f39b049ae42c78de6d6c5f",
+      "linux_x86_64_lib_sha256": "0828f363ad060f6eeaf533e9f008cf402cafcd32b3fd22291b914c61c7206030",
+      "edge": 224,
+      "one_face": {
+        "detector": 6906231,
+        "landmarks": 3913169,
+        "combined": 10819400
+      },
+      "two_faces": {
+        "detector": 6910056,
+        "landmarks": 7826262,
+        "combined": 14736318
+      }
+    },
+    {
+      "version": "v0.1.0-android.4",
+      "model": "mesh-112.fd",
+      "model_sha256": "e679b14dd55af1ecd9075bda6f93562a532b0c12362e114d094e139bd457870f",
+      "android_arm64_lib_sha256": "73cc05b74672fd3cd6b5181ad6fcdbb4aa877e7146f39b049ae42c78de6d6c5f",
+      "linux_x86_64_lib_sha256": "0828f363ad060f6eeaf533e9f008cf402cafcd32b3fd22291b914c61c7206030",
+      "edge": 320,
+      "one_face": {
+        "detector": 14308279,
+        "landmarks": 3913169,
+        "combined": 18221448
+      }
+    },
+    {
+      "version": "v0.1.0-android.4",
+      "model": "mesh-112.fd",
+      "model_sha256": "e679b14dd55af1ecd9075bda6f93562a532b0c12362e114d094e139bd457870f",
+      "android_arm64_lib_sha256": "73cc05b74672fd3cd6b5181ad6fcdbb4aa877e7146f39b049ae42c78de6d6c5f",
+      "linux_x86_64_lib_sha256": "0828f363ad060f6eeaf533e9f008cf402cafcd32b3fd22291b914c61c7206030",
+      "edge": 480,
+      "one_face": {
+        "detector": 31904063,
+        "landmarks": 3913169,
+        "combined": 35817232
+      }
+    }
+  ],
+  "near_smoke": {
+    "widths": [
+      720,
+      1080,
+      360
+    ],
+    "edges": [
+      96,
+      128,
+      160,
+      224,
+      320,
+      480
+    ],
+    "model": "NEAR_112",
+    "checks": [
+      {
+        "cpu": "max",
+        "faces": 1,
+        "workers": 1,
+        "faces_with_106": 18,
+        "output_sha256": "3d55925ef6ef9b28c321be1a251ea6588b0d235a5daaed9065329f5427e6e3d3",
+        "min_sdk_bytes": 1758376,
+        "max_sdk_bytes": 2381736
+      },
+      {
+        "cpu": "max",
+        "faces": 1,
+        "workers": 2,
+        "faces_with_106": 18,
+        "output_sha256": "3d55925ef6ef9b28c321be1a251ea6588b0d235a5daaed9065329f5427e6e3d3",
+        "min_sdk_bytes": 2413936,
+        "max_sdk_bytes": 2536816
+      },
+      {
+        "cpu": "max",
+        "faces": 2,
+        "workers": 1,
+        "faces_with_106": 36,
+        "output_sha256": "e06277fbac31081a489d29a08b9d1aedee1295533fd4da2d53141e1df562d7ea",
+        "min_sdk_bytes": 1758376,
+        "max_sdk_bytes": 2381736
+      },
+      {
+        "cpu": "max",
+        "faces": 2,
+        "workers": 2,
+        "faces_with_106": 36,
+        "output_sha256": "e06277fbac31081a489d29a08b9d1aedee1295533fd4da2d53141e1df562d7ea",
+        "min_sdk_bytes": 2413936,
+        "max_sdk_bytes": 2536816
+      },
+      {
+        "cpu": "cortex-a53",
+        "faces": 1,
+        "workers": 1,
+        "faces_with_106": 18,
+        "output_sha256": "2b4757bcc9ecc6c26de1cf158ba8e4a82a9bbf54e3a0a1cc2f65d088e89eaa02",
+        "min_sdk_bytes": 2001896,
+        "max_sdk_bytes": 2625256
+      },
+      {
+        "cpu": "cortex-a53",
+        "faces": 1,
+        "workers": 2,
+        "faces_with_106": 18,
+        "output_sha256": "2b4757bcc9ecc6c26de1cf158ba8e4a82a9bbf54e3a0a1cc2f65d088e89eaa02",
+        "min_sdk_bytes": 2657456,
+        "max_sdk_bytes": 2780336
+      },
+      {
+        "cpu": "cortex-a53",
+        "faces": 2,
+        "workers": 1,
+        "faces_with_106": 36,
+        "output_sha256": "e239680f830ce6c2b08ff8c66bbe3ecee133584a83accdc4027a10b51113f974",
+        "min_sdk_bytes": 2001896,
+        "max_sdk_bytes": 2625256
+      },
+      {
+        "cpu": "cortex-a53",
+        "faces": 2,
+        "workers": 2,
+        "faces_with_106": 36,
+        "output_sha256": "e239680f830ce6c2b08ff8c66bbe3ecee133584a83accdc4027a10b51113f974",
+        "min_sdk_bytes": 2657456,
+        "max_sdk_bytes": 2780336
+      }
+    ]
+  }
+}
