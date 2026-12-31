@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Check shipped contents, then run Java/JNI integration tests on a Linux build.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+: "${ANDROID_HOME:?set ANDROID_HOME}"
+bt="$ANDROID_HOME/build-tools/35.0.0"
+platform="$ANDROID_HOME/platforms/android-35/android.jar"
+jdk="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")}"
+stage="$(mktemp -d)"
+trap 'rm -rf "$stage"' EXIT
+(cd dist && sha256sum -c SHA256SUMS.txt)
+apk=dist/fdsdk-galaxy-arm64.apk
+"$bt/apksigner" verify "$apk"
+"$bt/zipalign" -c -P 16 4 "$apk"
+"$bt/aapt2" dump badging "$apk" > "$stage/manifest"
+grep -Fx "native-code: 'arm64-v8a'" "$stage/manifest"
+grep -E "^(minSdkVersion|sdkVersion):'24'" "$stage/manifest"
+if grep -q '^uses-permission' "$stage/manifest"; then
+    echo 'Unexpected permission in APK' >&2
+    exit 1
+fi
+unzip -q dist/fdsdk-android-arm64.aar -d "$stage/aar"
+unzip -q "$apk" -d "$stage/apk"
+for lib in libfdsdk.so libfdsdk_jni.so; do
+    cmp "$stage/aar/jni/arm64-v8a/$lib" "$stage/apk/lib/arm64-v8a/$lib"
+done
+for model in yunet.fd mesh.fd; do
+    cmp "models/$model" "$stage/aar/assets/fdsdk/$model"
+    cmp "models/$model" "$stage/apk/assets/fdsdk/$model"
+done
+unzip -p dist/fdsdk-android-arm64-106.zip fdsdk-android-arm64-106/input.nv12 \
+    | cmp - "$stage/apk/assets/input.nv12"
+
+cmake -S . -B build-android-host -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+    -DBUILD_TESTING=OFF -DFD_TOOLS=OFF
+cmake --build build-android-host --parallel 4
+bridge() {
+    local out="$1"
+    shift
+    "${CXX:-c++}" -std=c++17 -O2 -shared -fPIC -Iinclude -Itools -I"$jdk/include" \
+        -I"$jdk/include/linux" "$@" -Lbuild-android-host -lfdsdk -pthread -o "$stage/$out"
+}
+bridge libfdsdk_jni.so android/library/face_jni.cpp
+bridge libfdsdk_replay.so -DFD_REPLAY_LIBRARY android/demo/replay_jni.cpp tools/live_bench.cpp
+classpath="$stage/aar/classes.jar:$stage:$platform"
+javac --release 8 -encoding UTF-8 -cp "$classpath" -d "$stage" android/demo/Replay.java android/tests/Smoke.java
+LD_LIBRARY_PATH="$PWD/build-android-host" java -Xcheck:jni -Djava.library.path="$stage" \
+    -cp "$classpath" org.fdsdk.Smoke "$stage/aar/assets/fdsdk" "$stage/apk/assets/input.nv12" "$stage/result.json"
+"${PYTHON:-python3}" - "$stage/result.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+d = json.loads(Path(sys.argv[1]).read_text())
+assert d["edge"] == 480 and d["workers"] == 2 and d["paired_workspace"]
+assert d["slots"] == d["all_106_frames"] == 2 and d["mesh_ok"] == 20
+assert 0 < d["sdk_bytes"] <= 4_000_000
+print("4K replay with 10 x 106 points per frame OK")
+PY
