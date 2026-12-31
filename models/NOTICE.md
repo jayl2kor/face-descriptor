@@ -19,12 +19,18 @@
 - 원본 SHA-256 `883b7411747bac657c30c462d305d312e9dec6adbf8b85e2f5d8d722fca9455d`
 - 변환본 SHA-256 `92a619fb63a3722f89c4ed548d87e5c21fa405240c1445452ab2510b6f3e0950`
 
+### WSP 106점 모델
+
+`mesh-192-wsp.fd`는 위의 `mesh-192.fd`에서 [가중치 변환 도구](../tools/program_106.py)로 만들었다. 같은 [Apache License 2.0](LICENSE.Apache-2.0)을 적용한다. 첫 합성곱에서 RGB 가중치를 더한 휘도 필터와 기존 RGB 필터를 함께 저장했다. 얼굴과 눈 영역의 회귀식 중 바이트가 일치하는 행을 합쳐 499개를 427개로 줄이고 대응표를 추가했다. 재학습하지 않았다. 실행 시 원본에서 검출 상자의 긴 변이 96px 이상이면 중앙 128×128의 휘도와 중간 특징 맵의 경계 확장을 사용한다. 그보다 작으면 192×192 RGB로 실행한다.
+
+- WSP 변환본 SHA-256 `bdab31b70201eb8a79b0c798797c9983c194b36d5a6fc81d0247bee7f92d541f`
+
 ## 개발용 파일
 
 검증 입력과 모델의 정확한 다운로드 주소와 SHA-256은 [assets.py](../tools/assets.py)에 기록했다. 실행 시에는 다운로드하지 않는다.
 
 - [NASA 우주비행사 Eileen Collins 사진](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.astronaut)은 공개 도메인 자료다. 소스 테스트에 원본 PNG를 넣었다. 반복 배치는 크기·지연 회귀용이다.
-- [NASA Group 21](https://commons.wikimedia.org/wiki/File:NASA_Group_21.jpg)과 [2013 class of NASA astronauts](https://commons.wikimedia.org/wiki/File:2013_class_of_NASA_astronauts.jpg)는 NASA 공개 도메인 자료다. 두 사진에 같은 인물이 포함된다.
+- [NASA Group 21](https://commons.wikimedia.org/wiki/File:NASA_Group_21.jpg)과 [2013 class of NASA astronauts](https://commons.wikimedia.org/wiki/File:2013_class_of_NASA_astronauts.jpg)는 NASA 공개 도메인 자료다. 두 사진에 같은 인물이 포함된다. `tests/data/duo.jpg`는 NASA Group 21 원본의 두 인물을 포함하는 영역(x=3072, y=200, 1152×2048)을 756×1344로 줄인 공개 도메인 시험 자료다. APK와 ZIP의 2명 입력은 이 사진에서 가로 위치를 이동한 네 프레임이다.
 - [2017 NASA Astronaut Candidate Class at Ellington Field](https://commons.wikimedia.org/wiki/File:2017_NASA_Astronaut_Candidate_Class_at_Ellington_Field_%2844253677894%29.jpg)는 NASA Goddard Space Flight Center, NASA / James Blair, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) 자료다. 검증 중 축소, 화면 자르기와 수평 이동을 적용했다. 단체 사진 파일 자체는 배포하지 않는다.
 - [BlazeFace short-range](https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazeFace%20Model%20Card%20%28Short%20Range%29.pdf)는 별도 비교군으로만 사용한다.
 

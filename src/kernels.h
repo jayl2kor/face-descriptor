@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <type_traits>
 #if defined(__AVX2__) || defined(__SSE2__)
 #include <immintrin.h>
@@ -107,10 +108,11 @@ inline V residual_add(V a, V b) {
 template <class T> using Vector = decltype(loadv(static_cast<const T*>(nullptr)));
 template <class T> constexpr int vector_width = sizeof(Vector<T>) / sizeof(T);
 
-// 3x3 stride-two RGB convolution. The caller clips missing taps at padded
+// 3x3 stride-two input convolution. The caller clips missing taps at padded
 // borders and moves the filter origin to the first valid row and column.
-template <int P, bool relu, class T>
-inline void rgb_stride2(const T* pixels, int pitch, T* out, const T* b, const T* m, int rows, int taps) {
+template <int P, bool relu, int channels = 3, class T>
+inline void stem_stride2(const T* pixels, int pitch, T* out, const T* b, const T* m, int rows,
+                         int taps) {
     using V = Vector<T>;
     constexpr int lanes = vector_width<T>;
     constexpr int groups = 16 / lanes;
@@ -123,9 +125,9 @@ inline void rgb_stride2(const T* pixels, int pitch, T* out, const T* b, const T*
         for (int i = 0; i < taps; ++i) {
             V w[groups];
             for (int k = 0; k < groups; ++k)
-                w[k] = loadv(m + (dy * 9 + i) * 16 + k * lanes);
+                w[k] = loadv(m + (dy * 3 * channels + i) * 16 + k * lanes);
             for (int p = 0; p < P; ++p) {
-                V v = dup(s[p * 6 + i]);
+                V v = dup(s[p * 2 * channels + i]);
                 for (int k = 0; k < groups; ++k)
                     sum[p][k] = madd(v, w[k], sum[p][k]);
             }
@@ -213,11 +215,13 @@ void pointwise(const T* src, T* dst, int pixels, const T*& m) {
         if constexpr (O == 8 && lanes >= 4)
             for (; p + 8 <= pixels; p += 8)
                 project<I, O, 8, residual, activate>(src + p * I, dst + p * O + c, b + c, m, slopes);
-        // Six positions x two AVX vectors use twelve accumulators. Leave
-        // the other four registers for broadcasts, weights and temporaries.
-        if constexpr (I >= 16 && O >= 16 && lanes == 8)
-            for (const auto end = pixels - pixels % 6; p < end; p += 6)
-                project<I, O, 6, residual, activate>(src + p * I, dst + p * O + c, b + c, m, slopes);
+        // ARM64 FP16 has register space for eight positions by two vectors.
+        // Six positions leave room for broadcasts in the AVX register file.
+        if constexpr (I >= 16 && O >= 16 && lanes == 8) {
+            constexpr int tile = std::is_same_v<T, uint16_t> ? 8 : 6;
+            for (const auto end = pixels - pixels % tile; p < end; p += tile)
+                project<I, O, tile, residual, activate>(src + p * I, dst + p * O + c, b + c, m, slopes);
+        }
         const int tail = (pixels - p) % 4;
         for (; p < pixels - tail; p += 4)
             project<I, O, 4, residual, activate>(src + p * I, dst + p * O + c, b + c, m, slopes);

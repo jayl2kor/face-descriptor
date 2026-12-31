@@ -15,13 +15,13 @@ template <class T> struct DetectorLayers {
         const int top = (y == 0);
         const T* row = src + (y - 1 + top) * w * 3;
         const T* filter = m + 16 + top * 9 * 16;
-        rgb_stride2<1, true>(row, w * 3, dst, m, filter + 3 * 16, 3 - top, 6);
+        stem_stride2<1, true>(row, w * 3, dst, m, filter + 3 * 16, 3 - top, 6);
         int x = 2;
         dst += 16;
         for (; x + 8 <= w; x += 8, dst += 4 * 16)
-            rgb_stride2<4, true>(row + (x - 1) * 3, w * 3, dst, m, filter, 3 - top, 9);
+            stem_stride2<4, true>(row + (x - 1) * 3, w * 3, dst, m, filter, 3 - top, 9);
         for (; x < w; x += 2, dst += 16)
-            rgb_stride2<1, true>(row + (x - 1) * 3, w * 3, dst, m, filter, 3 - top, 9);
+            stem_stride2<1, true>(row + (x - 1) * 3, w * 3, dst, m, filter, 3 - top, 9);
     }
 
     // Four padded rows suffice for a pair of adjacent depthwise rows. Pool directly
@@ -232,6 +232,8 @@ template <class T> struct DetectorLayers {
 
 #ifdef FD_ARM_FP16
 void narrow(const float* src, uint16_t* dst, size_t n);
+Heads half_detector_serial(RemainingRows& input, const uint16_t* weights, float* memory,
+                           size_t capacity);
 Heads half_detector(RemainingRows& input, const uint16_t* weights, float* memory, size_t stride,
                     Workers& workers);
 #endif

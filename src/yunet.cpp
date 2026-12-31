@@ -77,7 +77,7 @@ std::shared_ptr<Arena> YuNet::share(int edge, size_t minimum, bool paired) {
     // Reserve for both orientations of a 16:9 sensor on the first call.
     const int short_edge = ((edge * 9 + 15) / 16 + 31) & ~31;
 #ifdef FD_ARM_FP16
-    if (paired && edge <= 480 && use_half() && !half_) {
+    if (edge <= 480 && use_half() && !half_) {
         half_.reset(new uint16_t[count]);
         narrow(model_.get(), half_.get(), count);
     }
@@ -104,6 +104,10 @@ Heads YuNet::infer(RemainingRows& input) {
     if (!arena_->pair || h < 128 || w > 480 || h > 480 || 2 * stride > arena_->capacity) {
         const bool split = split_input(w, h);
         auto* pixels = prepare(w, h, split);
+#ifdef FD_ARM_FP16
+        if (half_ && arena_.use_count() > 1 && w <= 480 && h <= 480)
+            return half_detector_serial(input, half_.get(), pixels, arena_->capacity);
+#endif
         if (split)
             input.window.height /= 2;
         input.load(pixels);

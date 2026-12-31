@@ -20,6 +20,40 @@ static void expand(const uint16_t* src, float* dst, size_t n) {
     }
 }
 
+static Heads decode_planes(float* memory, int n) {
+    // Decode and NMS stay in FP32. Write past the three live half planes.
+    const auto* a = reinterpret_cast<const uint16_t*>(memory);
+    float* out = memory + n;
+    expand(a, out, n / 4);
+    expand(a + n, out + n / 4, n / 16);
+    expand(a + n + n / 4, out + n / 4 + n / 16, n / 64);
+    return {{out, out + n / 4, out + n / 4 + n / 16}};
+}
+
+Heads half_detector_serial(RemainingRows& input, const uint16_t* weights, float* memory,
+                           [[maybe_unused]] size_t capacity) {
+    using Layers = DetectorLayers<uint16_t>;
+    const int w = input.window.width, h = input.window.height, n = w * h;
+    auto* a = reinterpret_cast<uint16_t*>(memory);
+    // FP32 storage is sized for at least 2 5/16 planes. The complete half
+    // image and one FP32 quarter occupy 2 1/4 planes, then the stem reuses it.
+    const int quarter = 3 * n / 4;
+    float* rgb = memory + 2 * quarter;
+    assert(size_t(3 * quarter) <= capacity);
+    auto part = input;
+    part.window.height = h / 4;
+    input.elapsed_ms = 0;
+    for (int i = 0; i < 4; ++i) {
+        part.load(rgb);
+        input.elapsed_ms += part.elapsed_ms;
+        narrow(rgb, a + i * quarter, quarter);
+        part.window.top -= h / 4;
+    }
+    const auto* m = Layers::backbone(a, weights, w, h, nullptr);
+    Layers::pyramid(a, m, w, h);
+    return decode_planes(memory, n);
+}
+
 Heads half_detector(RemainingRows& input, const uint16_t* weights, float* memory, size_t stride,
                     Workers& workers) {
     using Layers = DetectorLayers<uint16_t>;
@@ -50,12 +84,7 @@ Heads half_detector(RemainingRows& input, const uint16_t* weights, float* memory
         Layers::finish_bands(a, stride * 2, next, w, h, {lane, &barrier});
     });
     input.elapsed_ms = std::max(prep[0], prep[1]);
-    // Decode and NMS stay in FP32. Write past the three live half planes.
-    float* out = memory + n;
-    expand(a, out, n / 4);
-    expand(a + n, out + n / 4, n / 16);
-    expand(a + n + n / 4, out + n / 4 + n / 16, n / 64);
-    return {{out, out + n / 4, out + n / 4 + n / 16}};
+    return decode_planes(memory, n);
 }
 } // namespace fd
 
@@ -84,8 +113,15 @@ void half_features(const fd_image& im, const Roi& roi, float* work, const uint16
     expand(a, work, output);
 }
 
+void attention::crop_luma(const fd_image& im, const Roi& roi, uint16_t* dst, int begin, int end) {
+    alignas(64) float pixels[luma_side * 3];
+    assert(end - begin <= 3);
+    crop_luma(im, roi, pixels, begin, end);
+    narrow(pixels, dst, (end - begin) * luma_side);
+}
+
 void attention::run_half(const fd_image& im, const Roi& roi, fd_landmark_result& out, float* work,
-                         const uint16_t* weights, const uint16_t* tail, Workers* pair) {
-    Network<uint16_t>::run(im, roi, out, reinterpret_cast<uint16_t*>(work), weights, tail, pair);
+                         const uint16_t* weights, const uint16_t* tail, Workers* pair, bool mono) {
+    Network<uint16_t>::run(im, roi, out, reinterpret_cast<uint16_t*>(work), weights, tail, pair, mono);
 }
 } // namespace fd::mesh

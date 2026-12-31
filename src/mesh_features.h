@@ -146,11 +146,11 @@ template <class T> struct Features {
         int x = 0;
         if constexpr (lanes == 8)
             for (; x + 12 < 256; x += 12)
-                rgb_stride2<6, false>(pixels + x * 3, 256 * 3, dst + x * 8, b, m, rows, 9);
+                stem_stride2<6, false>(pixels + x * 3, 256 * 3, dst + x * 8, b, m, rows, 9);
         for (; x + 8 < 256; x += 8)
-            rgb_stride2<4, false>(pixels + x * 3, 256 * 3, dst + x * 8, b, m, rows, 9);
+            stem_stride2<4, false>(pixels + x * 3, 256 * 3, dst + x * 8, b, m, rows, 9);
         for (; x < 256; x += 2)
-            rgb_stride2<1, false>(pixels + x * 3, 256 * 3, dst + x * 8, b, m, rows, x == 254 ? 6 : 9);
+            stem_stride2<1, false>(pixels + x * 3, 256 * 3, dst + x * 8, b, m, rows, x == 254 ? 6 : 9);
         m += 16 * 27;
         prelu<16>(dst, 128, m);
     }

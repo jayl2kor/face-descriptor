@@ -159,6 +159,107 @@ void crop(const fd_image& source, const Roi& roi, float* dst, int begin, int end
     }
 }
 
+namespace attention {
+#if FD_VECTOR_PIXELS
+// A single two-byte read supplies both Y neighbours. Packed rows use
+// integer BT.601 luminance coefficients and never read through padding.
+template <int format>
+void luma_pixels(const fd_image& im, const Roi& roi, float* dst, int begin, int end) {
+    using namespace fd::pixel_batch;
+    F index{};
+    for (int i = 0; i < width; ++i)
+        index[i] = i - (luma_side - 1) * .5f;
+    for (int y = begin; y < end; ++y) {
+        const float v = y - (luma_side - 1) * .5f;
+        for (int x = 0; x < luma_side; x += width, dst += width) {
+            const F u = index + float(x);
+            F px =
+                clamp(roi.cx + roi.scale * (u * roi.cosine - v * roi.sine) - 0.5f, float(im.width - 1));
+            F py =
+                clamp(roi.cy + roi.scale * (u * roi.sine + v * roi.cosine) - 0.5f, float(im.height - 1));
+            const I i = min_index(__builtin_convertvector(px, I), im.width - 2);
+            const I j = __builtin_convertvector(py, I);
+            const F fx = px - __builtin_convertvector(i, F), fy = py - __builtin_convertvector(j, F);
+            auto sample = [&](I row) {
+                const I off = row * im.strides[0];
+                F a, b;
+                if constexpr (format == FD_NV12) {
+                    const I start = min_index(i, im.width - 4);
+                    const U pair = gather(im.planes[0], off + start) >> (U)((i - start) * 8);
+                    a = __builtin_convertvector(pair & 255u, F);
+                    b = __builtin_convertvector((pair >> 8) & 255u, F);
+                } else {
+                    constexpr int bytes = format < FD_BGRA ? 3 : 4;
+                    auto value = [](U p) {
+                        constexpr bool rgb = format == FD_RGB || format == FD_RGBA;
+                        U sum = (p & 255u) * (rgb ? 77u : 29u) + ((p >> 8) & 255u) * 150u +
+                                ((p >> 16) & 255u) * (rgb ? 29u : 77u);
+                        return __builtin_convertvector(sum, F);
+                    };
+                    const I left = i * bytes;
+                    const I right = min_index(left + bytes, bytes * im.width - 4);
+                    a = value(gather(im.planes[0], off + left));
+                    b = value(gather(im.planes[0], off + right) >> (U)((left + bytes - right) * 8));
+                }
+                return a + (b - a) * fx;
+            };
+            const F a = sample(j), b = sample(min_index(j + 1, im.height - 1));
+            F value = a + (b - a) * fy;
+            if constexpr (format == FD_NV12)
+                value = clamp((value - 16.f) * (1.f / 219), 1.f);
+            else
+                value *= 1.f / (255 * 256);
+            std::memcpy(dst, &value, sizeof(value));
+        }
+    }
+}
+#endif
+
+void crop_luma(const fd_image& im, const Roi& roi, float* dst, int begin, int end) {
+#if FD_VECTOR_PIXELS
+    if (fd::pixel_batch::supported(im)) {
+        switch (im.format) {
+        case FD_RGBA:
+            return luma_pixels<FD_RGBA>(im, roi, dst, begin, end);
+        case FD_BGRA:
+            return luma_pixels<FD_BGRA>(im, roi, dst, begin, end);
+        case FD_RGB:
+            return luma_pixels<FD_RGB>(im, roi, dst, begin, end);
+        case FD_BGR:
+            return luma_pixels<FD_BGR>(im, roi, dst, begin, end);
+        default:
+            return luma_pixels<FD_NV12>(im, roi, dst, begin, end);
+        }
+    }
+#endif
+    const bool yuv = im.format >= FD_NV12;
+    const int bytes = yuv ? 1 : (im.format < FD_BGRA ? 3 : 4);
+    const bool rgb = im.format == FD_RGBA || im.format == FD_RGB;
+    auto sample = [&](int i, int j) -> float {
+        const auto* p = im.planes[0] + ptrdiff_t(j) * im.strides[0] + i * bytes;
+        if (yuv)
+            return p[0];
+        return p[rgb ? 0 : 2] * 77 + p[1] * 150 + p[rgb ? 2 : 0] * 29;
+    };
+    for (int y = begin; y < end; ++y)
+        for (int x = 0; x < luma_side; ++x) {
+            float u, v;
+            constexpr float offset = (192 - luma_side) / 2 + .5f;
+            roi.project(x + offset, y + offset, u, v);
+            u = std::clamp(u - .5f, 0.f, float(im.width - 1));
+            v = std::clamp(v - .5f, 0.f, float(im.height - 1));
+            const int i = std::min(int(u), im.width - 2), j = int(v), k = std::min(j + 1, im.height - 1);
+            auto row = [&](int r) {
+                float a = sample(i, r);
+                return a + (sample(i + 1, r) - a) * (u - i);
+            };
+            float a = row(j), value = a + (row(k) - a) * (v - j);
+            *dst++ =
+                yuv ? std::clamp((value - 16.f) * (1.f / 219), 0.f, 1.f) : value * (1.f / (255 * 256));
+        }
+}
+} // namespace attention
+
 struct Vec3 {
     float x, y, z;
     Vec3 cross(Vec3 b) const { return {y * b.z - z * b.y, z * b.x - x * b.z, x * b.y - y * b.x}; }
@@ -200,9 +301,13 @@ struct fd_mesh {
     std::unique_ptr<float[]> weights;
     std::unique_ptr<uint16_t[]> half;
     std::unique_ptr<uint16_t[]> tail;
-    bool compact = false;
-    size_t weights_count() const { return compact ? attention::features : hot_count; }
-    size_t tail_count() const { return compact ? attention::outputs : params - hot_count; }
+    bool compact = false, mono = false;
+    size_t weights_count() const {
+        return mono ? attention::mono_features : compact ? attention::features : hot_count;
+    }
+    size_t tail_count() const {
+        return mono ? attention::mono_outputs : compact ? attention::outputs : params - hot_count;
+    }
     std::shared_ptr<fd::Arena> arena;
     std::unique_ptr<fd::Workers> pool;
     ~fd_mesh() {
@@ -279,10 +384,11 @@ struct fd_mesh {
             auto infer = [&] {
 #ifdef FD_ARM_FP16
                 if (half)
-                    return attention::run_half(image, roi, out, scratch, half.get(), tail.get(), pair);
+                    return attention::run_half(image, roi, out, scratch, half.get(), tail.get(), pair,
+                                               mono);
 #endif
-                attention::Network<float>::run(image, roi, out, scratch, weights.get(), tail.get(),
-                                                pair);
+                attention::Network<float>::run(image, roi, out, scratch, weights.get(), tail.get(), pair,
+                                               mono);
             };
             infer();
             // When the source is already being enlarged, background can
@@ -322,7 +428,8 @@ static int create_mesh(fd_engine* engine, const char* path, int workers, fd_mesh
     try {
         std::unique_ptr<fd_mesh> mesh(new fd_mesh);
         fd::ModelReader model(path);
-        mesh->compact = model.type("FDMA0106");
+        mesh->mono = model.type("FDWY0106");
+        mesh->compact = mesh->mono || model.type("FDMA0106");
         if (!mesh->compact && !model.type("FDM20002"))
             return FD_MODEL_ERROR;
         mesh->tail.reset(new uint16_t[mesh->tail_count()]);
@@ -333,6 +440,12 @@ static int create_mesh(fd_engine* engine, const char* path, int workers, fd_mesh
         if (!unpack(model, mesh->weights.get(), mesh->half.get(), mesh->tail.get(),
                     mesh->weights_count(), mesh->tail_count()))
             return FD_MODEL_ERROR;
+        if (mesh->mono) {
+            const auto* end = mesh->tail.get() + mesh->tail_count();
+            if (std::any_of(end - attention::face_rows, end,
+                            [](uint16_t row) { return row >= attention::unique_rows; }))
+                return FD_MODEL_ERROR;
+        }
         const size_t needed = workspace_floats * workers;
         mesh->arena =
             engine ? fd::share_arena(engine, needed, workers == 2) : std::make_shared<fd::Arena>();
@@ -370,6 +483,11 @@ void fd_mesh_destroy(fd_mesh* mesh) {
 }
 int fd_mesh_input_size(const fd_mesh* mesh) {
     return mesh ? (mesh->compact ? 192 : 256) : 0;
+}
+const char* fd_mesh_model_name(const fd_mesh* mesh) {
+    if (!mesh)
+        return "none";
+    return mesh->mono ? "WSP_192" : mesh->compact ? "FAST_192" : "STANDARD_256";
 }
 size_t fd_mesh_memory_bytes(const fd_mesh* mesh) {
     if (!mesh)
