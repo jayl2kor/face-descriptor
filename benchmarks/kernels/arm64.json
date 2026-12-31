@@ -1,0 +1,316 @@
+{
+  "before": "v0.1.0-android.4",
+  "after": "v0.1.0-android.5",
+  "libfdsdk_sha256": {
+    "before": "73cc05b74672fd3cd6b5181ad6fcdbb4aa877e7146f39b049ae42c78de6d6c5f",
+    "after": "69fab31b1e39e84a06344a35aa94ef2eaf26e07dfd39ae20cbe73ce661cbf961"
+  },
+  "device": "QEMU user-mode AArch64, Android arm64-v8a",
+  "model": "mesh-112.fd",
+  "format": "NV12",
+  "dynamic_instructions": [
+    {
+      "cpu": "max",
+      "workers": 1,
+      "width": 720,
+      "height": 1280,
+      "edge": 96,
+      "faces": 1,
+      "frame": 0,
+      "before": {
+        "detect": 1523793,
+        "landmarks": 3913169,
+        "sum": 5436962
+      },
+      "after": {
+        "detect": 1424238,
+        "landmarks": 3331052,
+        "sum": 4755290
+      }
+    },
+    {
+      "cpu": "max",
+      "workers": 1,
+      "width": 720,
+      "height": 1280,
+      "edge": 96,
+      "faces": 2,
+      "frame": 0,
+      "before": {
+        "detect": 1527384,
+        "landmarks": 7826262,
+        "sum": 9353646
+      },
+      "after": {
+        "detect": 1427829,
+        "landmarks": 6662028,
+        "sum": 8089857
+      }
+    },
+    {
+      "cpu": "max",
+      "workers": 1,
+      "width": 720,
+      "height": 1280,
+      "edge": 224,
+      "faces": 1,
+      "frame": 0,
+      "before": {
+        "detect": 6906231,
+        "landmarks": 3913169,
+        "sum": 10819400
+      },
+      "after": {
+        "detect": 6594017,
+        "landmarks": 3331052,
+        "sum": 9925069
+      }
+    },
+    {
+      "cpu": "max",
+      "workers": 1,
+      "width": 720,
+      "height": 1280,
+      "edge": 224,
+      "faces": 2,
+      "frame": 0,
+      "before": {
+        "detect": 6910056,
+        "landmarks": 7826262,
+        "sum": 14736318
+      },
+      "after": {
+        "detect": 6597842,
+        "landmarks": 6662028,
+        "sum": 13259870
+      }
+    },
+    {
+      "cpu": "max",
+      "workers": 1,
+      "width": 720,
+      "height": 1280,
+      "edge": 320,
+      "faces": 1,
+      "frame": 0,
+      "before": {
+        "detect": 14308279,
+        "landmarks": 3913169,
+        "sum": 18221448
+      },
+      "after": {
+        "detect": 13775933,
+        "landmarks": 3331052,
+        "sum": 17106985
+      }
+    },
+    {
+      "cpu": "max",
+      "workers": 1,
+      "width": 720,
+      "height": 1280,
+      "edge": 480,
+      "faces": 1,
+      "frame": 0,
+      "before": {
+        "detect": 31904063,
+        "landmarks": 3913169,
+        "sum": 35817232
+      },
+      "after": {
+        "detect": 30807526,
+        "landmarks": 3331052,
+        "sum": 34138578
+      }
+    },
+    {
+      "cpu": "cortex-a53",
+      "workers": 1,
+      "width": 720,
+      "height": 1280,
+      "edge": 96,
+      "faces": 1,
+      "frame": 0,
+      "before": {
+        "detect": 2555322,
+        "landmarks": 6652268,
+        "sum": 9207590
+      },
+      "after": {
+        "detect": 2453953,
+        "landmarks": 6251721,
+        "sum": 8705674
+      }
+    }
+  ],
+  "output_checks": [
+    {
+      "cpu": "max",
+      "backend": "NEON+FP16",
+      "widths": [
+        360,
+        720,
+        1080
+      ],
+      "faces": 1,
+      "frame": 0,
+      "workers": [
+        1,
+        2
+      ],
+      "sdk_bytes_by_workers_then_edge": {
+        "1": {
+          "96": 1758376,
+          "128": 1758376,
+          "160": 1758376,
+          "224": 1758376,
+          "320": 1892008,
+          "480": 2381736
+        },
+        "2": {
+          "96": 2413936,
+          "128": 2413936,
+          "160": 2413936,
+          "224": 2413936,
+          "320": 2413936,
+          "480": 2536816
+        }
+      },
+      "matched_frames_per_worker": 18,
+      "matched_faces_per_worker": 18,
+      "matching_text_sha256": "3d55925ef6ef9b28c321be1a251ea6588b0d235a5daaed9065329f5427e6e3d3",
+      "single_worker_replay": {
+        "format": "NV12",
+        "edge": 96,
+        "frames": 4,
+        "faces_with_106": 4
+      }
+    },
+    {
+      "cpu": "max",
+      "backend": "NEON+FP16",
+      "widths": [
+        360,
+        720,
+        1080
+      ],
+      "faces": 2,
+      "frame": 0,
+      "workers": [
+        1,
+        2
+      ],
+      "sdk_bytes_by_workers_then_edge": {
+        "1": {
+          "96": 1758376,
+          "128": 1758376,
+          "160": 1758376,
+          "224": 1758376,
+          "320": 1892008,
+          "480": 2381736
+        },
+        "2": {
+          "96": 2413936,
+          "128": 2413936,
+          "160": 2413936,
+          "224": 2413936,
+          "320": 2413936,
+          "480": 2536816
+        }
+      },
+      "matched_frames_per_worker": 18,
+      "matched_faces_per_worker": 36,
+      "matching_text_sha256": "e06277fbac31081a489d29a08b9d1aedee1295533fd4da2d53141e1df562d7ea",
+      "single_worker_replay": {
+        "format": "RGBA",
+        "edge": 96,
+        "frames": 4,
+        "faces_with_106": 8
+      }
+    },
+    {
+      "cpu": "cortex-a53",
+      "backend": "NEON",
+      "widths": [
+        360,
+        720,
+        1080
+      ],
+      "faces": 1,
+      "frame": 0,
+      "workers": [
+        1,
+        2
+      ],
+      "sdk_bytes_by_workers_then_edge": {
+        "1": {
+          "96": 2001896,
+          "128": 2001896,
+          "160": 2001896,
+          "224": 2001896,
+          "320": 2135528,
+          "480": 2625256
+        },
+        "2": {
+          "96": 2657456,
+          "128": 2657456,
+          "160": 2657456,
+          "224": 2657456,
+          "320": 2657456,
+          "480": 2780336
+        }
+      },
+      "matched_frames_per_worker": 18,
+      "matched_faces_per_worker": 18,
+      "matching_text_sha256": "2b4757bcc9ecc6c26de1cf158ba8e4a82a9bbf54e3a0a1cc2f65d088e89eaa02",
+      "single_worker_replay": {
+        "format": "NV12",
+        "edge": 96,
+        "frames": 4,
+        "faces_with_106": 4
+      }
+    },
+    {
+      "cpu": "cortex-a53",
+      "backend": "NEON",
+      "widths": [
+        360,
+        720,
+        1080
+      ],
+      "faces": 2,
+      "frame": 0,
+      "workers": [
+        1,
+        2
+      ],
+      "sdk_bytes_by_workers_then_edge": {
+        "1": {
+          "96": 2001896,
+          "128": 2001896,
+          "160": 2001896,
+          "224": 2001896,
+          "320": 2135528,
+          "480": 2625256
+        },
+        "2": {
+          "96": 2657456,
+          "128": 2657456,
+          "160": 2657456,
+          "224": 2657456,
+          "320": 2657456,
+          "480": 2780336
+        }
+      },
+      "matched_frames_per_worker": 18,
+      "matched_faces_per_worker": 36,
+      "matching_text_sha256": "e239680f830ce6c2b08ff8c66bbe3ecee133584a83accdc4027a10b51113f974",
+      "single_worker_replay": {
+        "format": "RGBA",
+        "edge": 96,
+        "frames": 4,
+        "faces_with_106": 8
+      }
+    }
+  ]
+}
