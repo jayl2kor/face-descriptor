@@ -162,19 +162,10 @@ struct fd_engine {
         auto pass = [&](Rect r, int edge, int source) {
             auto tick = Clock::now();
             const auto t = Transform::make(r, edge, options.square != 0);
-            const bool split = YuNet::split_input(t.width, t.height);
-            float* pixels = net.prepare(t.width, t.height, split);
-            Transform first = t;
-            if (split)
-                first.height /= 2;
-            preprocess(im, first, pixels);
-            RemainingRows remaining{im, first};
-            remaining.window.top -= first.height;
-            times.preprocess_ms += elapsed(tick);
-            tick = Clock::now();
-            auto heads = net.forward(t.width, t.height, split ? &remaining : nullptr);
-            times.inference_ms += elapsed(tick) - remaining.elapsed_ms;
-            times.preprocess_ms += remaining.elapsed_ms;
+            RemainingRows input{im, t};
+            auto heads = net.infer(input);
+            times.inference_ms += elapsed(tick) - input.elapsed_ms;
+            times.preprocess_ms += input.elapsed_ms;
             tick = Clock::now();
             decode(im, t, heads, source, threshold, out);
             times.decode_ms += elapsed(tick);
@@ -285,8 +276,8 @@ struct fd_engine {
     }
 };
 
-std::shared_ptr<Arena> fd::share_arena(fd_engine* engine, size_t minimum) {
-    return engine->net.share(engine->options.input_long, minimum);
+std::shared_ptr<Arena> fd::share_arena(fd_engine* engine, size_t minimum, bool paired) {
+    return engine->net.share(engine->options.input_long, minimum, paired);
 }
 
 extern "C" {

@@ -98,17 +98,28 @@ constexpr const char* backend_name = "scalar";
 constexpr int lanes = sizeof(V) / sizeof(float);
 constexpr int groups = 16 / lanes;
 
+inline V residual_add(V a, V b) {
+    return madd(a, dup(1), b);
+}
+#if defined(FD_COMPILE_FP16)
+#include "neon_half.h"
+#endif
+template <class T> using Vector = decltype(loadv(static_cast<const T*>(nullptr)));
+template <class T> constexpr int vector_width = sizeof(Vector<T>) / sizeof(T);
+
 // 3x3 stride-two RGB convolution. The caller clips missing taps at padded
 // borders and moves the filter origin to the first valid row and column.
-template <int P, bool relu>
-inline void rgb_stride2(const float* pixels, int pitch, float* out, const float* b, const float* m,
-                        int rows, int taps) {
+template <int P, bool relu, class T>
+inline void rgb_stride2(const T* pixels, int pitch, T* out, const T* b, const T* m, int rows, int taps) {
+    using V = Vector<T>;
+    constexpr int lanes = vector_width<T>;
+    constexpr int groups = 16 / lanes;
     V sum[P][groups];
     for (int p = 0; p < P; ++p)
         for (int k = 0; k < groups; ++k)
             sum[p][k] = loadv(b + k * lanes);
     for (int dy = 0; dy < rows; ++dy) {
-        const float* s = pixels + dy * pitch;
+        const T* s = pixels + dy * pitch;
         for (int i = 0; i < taps; ++i) {
             V w[groups];
             for (int k = 0; k < groups; ++k)
@@ -122,7 +133,7 @@ inline void rgb_stride2(const float* pixels, int pitch, float* out, const float*
     }
     for (int p = 0; p < P; ++p)
         for (int k = 0; k < groups; ++k)
-            storev(out + p * 16 + k * lanes, relu ? vmax(sum[p][k], dup(0)) : sum[p][k]);
+            storev(out + p * 16 + k * lanes, relu ? vmax(sum[p][k], dup(T{})) : sum[p][k]);
 }
 
 // Keep four input channels in one register on arm64. Each lane multiplies
@@ -163,9 +174,11 @@ inline void accumulate(const float* src, const float* weights, V (&sums)[P][grou
 }
 
 // Adjacent spatial positions share each weight vector in L1. No im2col buffer.
-template <int I, int O, int P, bool residual, bool activate>
-inline void project(const float* src, float* dst, const float* bias, const float* weights,
-                    const float* slopes) {
+template <int I, int O, int P, bool residual, bool activate, class T>
+inline void project(const T* src, T* dst, const T* bias, const T* weights,
+                    [[maybe_unused]] const T* slopes) {
+    using V = Vector<T>;
+    constexpr int lanes = vector_width<T>;
     constexpr int step = O == 8 ? 8 : 16;
     constexpr int groups = step / lanes;
     V sums[P][groups];
@@ -175,23 +188,24 @@ inline void project(const float* src, float* dst, const float* bias, const float
     accumulate<I, I>(src, weights, sums);
     for (int p = 0; p < P; ++p)
         for (int k = 0; k < groups; ++k) {
-            float* d = dst + p * O + k * lanes;
+            T* d = dst + p * O + k * lanes;
             if constexpr (residual)
-                sums[p][k] = madd(loadv(d), dup(1), sums[p][k]);
+                sums[p][k] = residual_add(loadv(d), sums[p][k]);
             V value = sums[p][k];
             if constexpr (activate)
-                value = madd(vmin(dup(0), value), loadv(slopes + k * lanes), vmax(dup(0), value));
+                value = madd(vmin(dup(T{}), value), loadv(slopes + k * lanes), vmax(dup(T{}), value));
             storev(d, value);
         }
 }
 
-template <int I, int O, bool residual = false, bool activate = false>
-void pointwise(const float* src, float* dst, int pixels, const float*& m) {
+template <int I, int O, bool residual = false, bool activate = false, class T>
+void pointwise(const T* src, T* dst, int pixels, const T*& m) {
+    constexpr int lanes = vector_width<T>;
     constexpr int step = O == 8 ? 8 : 16;
-    const float* b = m;
+    const T* b = m;
     m += O;
     for (int c = 0; c < O; c += step) {
-        const float* slopes = activate ? b + O + I * O + c : nullptr;
+        const T* slopes = activate ? b + O + I * O + c : nullptr;
         int p = 0;
         if constexpr (O == 8 && lanes == 8)
             for (; p + 12 <= pixels; p += 12)
@@ -217,8 +231,10 @@ void pointwise(const float* src, float* dst, int pixels, const float*& m) {
 }
 
 // Three rows have C zeros on both sides. Width is a multiple of four.
-template <int C, bool relu>
-inline void spatial_row(const float* const rows[3], float* dst, int w, const float* dw) {
+template <int C, bool relu, class T>
+inline void spatial_row(const T* const rows[3], T* dst, int w, const T* dw) {
+    using V = Vector<T>;
+    constexpr int lanes = vector_width<T>;
     for (int x = 0; x < w; x += 4)
         for (int j = 0; j < C; j += lanes) {
             V acc[4];
@@ -226,21 +242,21 @@ inline void spatial_row(const float* const rows[3], float* dst, int w, const flo
                 sum = loadv(dw + j);
             for (int k = 0; k < 9; ++k) {
                 const V filter = loadv(dw + (k + 1) * C + j);
-                const float* p = rows[k / 3] + (x + k % 3) * C + j;
+                const T* p = rows[k / 3] + (x + k % 3) * C + j;
                 for (int t = 0; t < 4; ++t)
                     acc[t] = madd(loadv(p + t * C), filter, acc[t]);
             }
             for (int t = 0; t < 4; ++t)
-                storev(dst + (x + t) * C + j, relu ? vmax(acc[t], dup(0)) : acc[t]);
+                storev(dst + (x + t) * C + j, relu ? vmax(acc[t], dup(T{})) : acc[t]);
         }
 }
 
 // The producer fills each interior row before any overlapping output
 // is written. The same border handling serves projections and plain copies.
-template <int C, bool relu, class Fill>
-inline void stream_spatial(float* ring, float* dst, int w, int h, const float* dw, Fill fill) {
+template <int C, bool relu, class Fill, class T>
+inline void stream_spatial(T* ring, T* dst, int w, int h, const T* dw, Fill fill) {
     const int pitch = (w + 2) * C;
-    float* rows[] = {ring, ring + pitch, ring + 2 * pitch};
+    T* rows[] = {ring, ring + pitch, ring + 2 * pitch};
     std::fill_n(ring, 3 * pitch, 0.f);
     fill(0, rows[1] + C);
     for (int y = 0; y < h; ++y) {
@@ -254,26 +270,30 @@ inline void stream_spatial(float* ring, float* dst, int w, int h, const float* d
     }
 }
 
-template <int C, bool relu> void spatial(const float* src, float* dst, int w, int h, const float*& m) {
-    const float* bias = m;
-    const float* kernel = m + C;
+template <int C, bool relu, class T>
+void spatial(const T* src, T* dst, int w, int h, const T*& m, int first = 0, int end = -1) {
+    using V = Vector<T>;
+    constexpr int lanes = vector_width<T>;
+    const T* bias = m;
+    const T* kernel = m + C;
     m += 10 * C;
-    for (int y = 0; y < h; ++y) {
+    dst += first * w * C;
+    for (int y = first; y < (end < 0 ? h : end); ++y) {
         for (int x = 0; x < w; ++x) {
-            const float* center = src + (y * w + x) * C;
+            const T* center = src + (y * w + x) * C;
             if (x > 0 && y > 0 && x + 4 < w && y + 1 < h) {
                 for (int c = 0; c < C; c += lanes) {
                     V v[4];
                     for (auto& a : v)
                         a = loadv(bias + c);
                     for (int k = 0; k < 9; ++k) {
-                        const float* p = center + ((k / 3 - 1) * w + k % 3 - 1) * C + c;
+                        const T* p = center + ((k / 3 - 1) * w + k % 3 - 1) * C + c;
                         V weight = loadv(kernel + k * C + c);
                         for (int t = 0; t < 4; ++t)
                             v[t] = madd(loadv(p + t * C), weight, v[t]);
                     }
                     for (int t = 0; t < 4; ++t)
-                        storev(dst + t * C + c, relu ? vmax(v[t], dup(0)) : v[t]);
+                        storev(dst + t * C + c, relu ? vmax(v[t], dup(T{})) : v[t]);
                 }
                 x += 3;
                 dst += 4 * C;
@@ -291,7 +311,7 @@ template <int C, bool relu> void spatial(const float* src, float* dst, int w, in
                             v = madd(loadv(center + (dy * w + dx) * C + c),
                                      loadv(kernel + ((dy + 1) * 3 + dx + 1) * C + c), v);
                 }
-                storev(dst + c, relu ? vmax(v, dup(0)) : v);
+                storev(dst + c, relu ? vmax(v, dup(T{})) : v);
             }
             dst += C;
         }

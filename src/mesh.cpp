@@ -1,6 +1,6 @@
-#include "kernels.h"
+#include "arm_features.h"
+#include "mesh_features.h"
 #include "model_io.h"
-#include "pipeline.h"
 #include "pixel_batch.h"
 
 #if defined(__AVX2__) && defined(__GNUC__) && !defined(__F16C__)
@@ -8,34 +8,30 @@
 #endif
 #include <atomic>
 #include <cassert>
-#include <condition_variable>
 #include <cstdio>
 #include <cstring>
 #include <memory>
-#include <mutex>
 #include <system_error>
-#include <thread>
-#include <vector>
 
-namespace {
-using namespace fd::kernels;
+namespace fd::mesh {
 constexpr size_t params = 754951;
-// Keep the heavily reused layers expanded. All remaining weights stay in
-// their on-disk binary16 format until immediately before FP32 computation.
-constexpr size_t hot_count = 129232;
-constexpr size_t last_stage_count = 111616;
 constexpr size_t head_offset = hot_count + 3 * last_stage_count;
 static_assert(head_offset + 567 * 513 == params);
-constexpr size_t plane64 = 64 * 64 * 32;
-constexpr size_t workspace_floats = plane64 + 32 * 32 * 32;
 constexpr float degrees = 57.295779513f;
 
-bool unpack(const char* path, float* hot, uint16_t* tail) {
+bool unpack(const char* path, float* hot, uint16_t* half, uint16_t* tail) {
     fd::ModelReader model(path);
     constexpr size_t count = params - hot_count;
-    return model.type("FDM20002") && model.half(hot, hot_count) &&
-           model.read(tail, count * sizeof(*tail)) && model.complete() &&
-           std::all_of(tail, tail + count, [](uint16_t x) { return (x & 0x7c00) != 0x7c00; });
+    const auto finite = [](uint16_t x) { return (x & 0x7c00) != 0x7c00; };
+    if (!model.type("FDM20002"))
+        return false;
+    if (half) {
+        if (!model.read(half, hot_count * sizeof(*half)) || !std::all_of(half, half + hot_count, finite))
+            return false;
+    } else if (!model.half(hot, hot_count))
+        return false;
+    return model.read(tail, count * sizeof(*tail)) && model.complete() &&
+           std::all_of(tail, tail + count, finite);
 }
 
 #if defined(__AVX2__) && defined(__GNUC__) && !defined(__F16C__)
@@ -75,102 +71,6 @@ void widen(const uint16_t* src, float* dst, size_t n) {
     }
 }
 
-template <int C> void prelu(float* a, int pixels, const float*& m) {
-    for (int i = 0; i < pixels; ++i, a += C)
-        for (int j = 0; j < C; j += lanes) {
-            auto v = loadv(a + j);
-            storev(a + j, madd(vmin(dup(0), v), loadv(m + j), vmax(dup(0), v)));
-        }
-    m += C;
-}
-
-// Process adjacent output pixels together to reuse each filter vector.
-// The skip projection reuses the input buffer, so write it after all reads.
-template <int I, int O, int P>
-void down_row(float* a, float*& dst, float*& skip, int side, const float* b, const float* m, int start,
-              int end) {
-    constexpr int C = O / 2;
-    for (int x = start; x < end; x += 2 * P, dst += C * P, skip += O * P) {
-        const float* p = a + x * I;
-        for (int o = 0; o < C; o += 16) {
-            V sums[P][groups];
-            for (int t = 0; t < P; ++t)
-                for (int k = 0; k < groups; ++k)
-                    sums[t][k] = loadv(b + o + k * lanes);
-            for (int dy = 0; dy < 2; ++dy) {
-                const float* r = p + dy * side * I;
-                const float* filter = m + o * 4 * I + dy * 2 * I * 16;
-                accumulate<2 * I, 2 * I>(r, filter, sums);
-            }
-            for (int t = 0; t < P; ++t)
-                for (int k = 0; k < groups; ++k) {
-                    auto v = sums[t][k];
-                    const float* slopes = m + 4 * I * C + o + k * lanes;
-                    storev(dst + t * C + o + k * lanes,
-                           madd(vmin(dup(0), v), loadv(slopes), vmax(dup(0), v)));
-                }
-        }
-        for (int t = 0; t < P; ++t) {
-            const float* q = p + 2 * t * I;
-            float* target = skip + t * O;
-            for (int i = 0; i < I; i += lanes)
-                storev(target + i, vmax(vmax(loadv(q + i), loadv(q + i + I)),
-                                        vmax(loadv(q + i + side * I), loadv(q + i + (side + 1) * I))));
-            std::fill(target + I, target + O, 0.f);
-        }
-    }
-}
-
-template <int I, int O>
-void down_strip(float* a, float*& dst, float*& skip, int side, const float* b, const float* m) {
-    int x = 0;
-    if constexpr (lanes == 8) {
-        // A 24-column prefix is divisible by both 12 and 8, leaving
-        // whole four-pixel groups for the remainder of a normal row.
-        x = (side / 24) * 24;
-        if (x)
-            down_row<I, O, 6>(a, dst, skip, side, b, m, 0, x);
-    }
-    if (x < side) {
-        if (side % 8 == 0)
-            down_row<I, O, 4>(a, dst, skip, side, b, m, x, side);
-        else
-            down_row<I, O, 1>(a, dst, skip, side, b, m, x, side);
-    }
-}
-
-template <int I, int O> void down(float* a, float* dst, int side, const float*& m) {
-    const float* b = m;
-    m += O / 2;
-    float* skip = a;
-    for (int y = 0; y < side; y += 2) {
-        down_strip<I, O>(a + y * side * I, dst, skip, side, b, m);
-    }
-    m += (4 * I + 1) * (O / 2);
-}
-
-template <int I, int O> void stage(float* a, float* tmp, int side, int blocks, const float*& m) {
-    const int pixels = side * side;
-    for (int i = 0; i < blocks; ++i) {
-        if (i == 0) {
-            down<I, O>(a, tmp, 2 * side, m);
-        } else
-            pointwise<O, O / 2, false, true>(a, tmp, pixels, m);
-        float* dw = a + pixels * O;
-        if (side >= 4) {
-            constexpr int c = O / 2;
-            float* ring = dw + pixels * c;
-            assert(ring + 3 * (side + 2) * c <= tmp);
-            stream_spatial<c, false>(ring, dw, side, side, m, [&](int y, float* row) {
-                std::copy_n(tmp + y * side * c, side * c, row);
-            });
-            m += 10 * c;
-        } else
-            spatial<O / 2, false>(tmp, dw, side, side, m);
-        pointwise<O / 2, O, true, true>(dw, a, pixels, m);
-    }
-}
-
 // GCC otherwise vectorizes across rows and has to transpose each dot product.
 // Keep the existing 16 independent, separately rounded sums and reduction order.
 #if defined(__AVX2__) && defined(__FMA__) && defined(__GNUC__) && !defined(__clang__)
@@ -199,14 +99,6 @@ float dense(const float* features, const float* w, float bias) {
     return bias;
 }
 
-struct Roi {
-    float cx, cy, scale, cosine, sine;
-    void project(float u, float v, float& x, float& y) const {
-        x = cx + scale * ((u - 128) * cosine - (v - 128) * sine);
-        y = cy + scale * ((u - 128) * sine + (v - 128) * cosine);
-    }
-};
-
 #if FD_VECTOR_PIXELS
 template <int format>
 void crop_pixels(const fd_image& im, const Roi& roi, float* dst, int begin, int end) {
@@ -225,7 +117,8 @@ void crop_pixels(const fd_image& im, const Roi& roi, float* dst, int begin, int 
 }
 #endif
 
-void crop(fd_image im, const Roi& roi, float* dst, int begin, int end) {
+void crop(const fd_image& source, const Roi& roi, float* dst, int begin, int end) {
+    fd_image im = source;
 #if FD_VECTOR_PIXELS
     if (fd::pixel_batch::supported(im)) {
         switch (im.format) {
@@ -269,109 +162,6 @@ void crop(fd_image im, const Roi& roi, float* dst, int begin, int end) {
     }
 }
 
-// y is the projected input row. The depthwise layer can now emit y-1.
-// Slot zero initially holds the top border, and a final zero row flushes it.
-template <int C, int side>
-void finish_row(float* ring, int y, float* line, float* dst, const float* dw) {
-    constexpr int pitch = (side + 2) * C;
-    const float* rows[] = {ring + ((y - 1) % 3) * pitch, ring + (y % 3) * pitch,
-                           ring + ((y + 1) % 3) * pitch};
-    spatial_row<C, false>(rows, line, side, dw);
-    const float* expand = dw + 10 * C;
-    pointwise<C, 2 * C, true, true>(line, dst, side, expand);
-}
-
-void first_row(const float* pixels, float* dst, const float* m, int rows) {
-    const float* b = m;
-    m += 16;
-    int x = 0;
-    if constexpr (lanes == 8)
-        for (; x + 12 < 256; x += 12)
-            rgb_stride2<6, false>(pixels + x * 3, 256 * 3, dst + x * 8, b, m, rows, 9);
-    for (; x + 8 < 256; x += 8)
-        rgb_stride2<4, false>(pixels + x * 3, 256 * 3, dst + x * 8, b, m, rows, 9);
-    for (; x < 256; x += 2)
-        rgb_stride2<1, false>(pixels + x * 3, 256 * 3, dst + x * 8, b, m, rows, x == 254 ? 6 : 9);
-    m += 16 * 27;
-    prelu<16>(dst, 128, m);
-}
-
-// The four 128x128 residual blocks each delay one row. Six skip rows
-// cover those four delays and one pair for the stride-two layer. Only
-// the resulting 64x64 feature map needs a full plane.
-void stream64(const fd_image& im, const Roi& roi, float* a, const float*& m) {
-    constexpr int rgb_pitch = 256 * 3, stride = 128 * 16;
-    constexpr int pitch = (128 + 2) * 8, small_pitch = (64 + 2) * 16;
-    constexpr int first_params = 16 * (1 + 27 + 1), block_params = (16 + 2 + 10) * 8 + (8 + 2) * 16;
-    constexpr int down_params = (4 * 16 + 2) * 16;
-    constexpr int residual_params = (32 + 2 + 10) * 16 + (16 + 2) * 32;
-    float* rgb = a + plane64;
-    float* stem = rgb + 3 * rgb_pitch;
-    float* rings = stem + 6 * stride;
-    float* shrink = rings + 4 * 3 * pitch;
-    float* line = shrink + 3 * small_pitch;
-    static_assert(plane64 + 3 * rgb_pitch + 6 * stride + 12 * pitch + 3 * small_pitch + 1024 <=
-                  workspace_floats);
-    std::fill(rings, line, 0.f);
-    const float* blocks = m + first_params;
-    const float* lower = blocks + 4 * block_params;
-    const float* dw = lower + down_params;
-
-    for (int tick = 0; tick < 128 + 4; ++tick) {
-        if (tick < 128) {
-            if (tick == 0)
-                crop(im, roi, rgb, 0, 3);
-            else {
-                std::copy_n(rgb + 2 * rgb_pitch, rgb_pitch, rgb);
-                crop(im, roi, rgb + rgb_pitch, 2 * tick + 1, std::min(2 * tick + 3, 256));
-            }
-            first_row(rgb, stem + (tick % 6) * stride, m, tick == 127 ? 2 : 3);
-        }
-        for (int j = 0; j < 4; ++j) {
-            const int y = tick - j;
-            if (y < 0 || y > 128)
-                continue;
-            const float* p = blocks + j * block_params;
-            float* ring = rings + j * 3 * pitch;
-            float* dst = ring + ((y + 1) % 3) * pitch + 8;
-            if (y < 128)
-                pointwise<16, 8, false, true>(stem + (y % 6) * stride, dst, 128, p);
-            else {
-                std::fill_n(dst, 128 * 8, 0.f);
-                p += (16 + 2) * 8;
-            }
-            if (y > 0)
-                finish_row<8, 128>(ring, y, line, stem + ((y - 1) % 6) * stride, p);
-        }
-        const int row = tick - 4;
-        if (row >= 1 && row % 2 == 1) {
-            const int y = row / 2;
-            float* dst = shrink + ((y + 1) % 3) * small_pitch + 16;
-            float* skip = a + y * stride;
-            down_strip<16, 32>(stem + ((row - 1) % 6) * stride, dst, skip, 128, lower, lower + 16);
-            if (y > 0)
-                finish_row<16, 64>(shrink, y, line, a + (y - 1) * stride, dw);
-        }
-    }
-    std::fill_n(shrink + (65 % 3) * small_pitch + 16, 64 * 16, 0.f);
-    finish_row<16, 64>(shrink, 64, line, a + 63 * stride, dw);
-    m = dw + 10 * 16 + (16 + 2) * 32;
-    for (int j = 0; j < 4; ++j) {
-        std::fill_n(shrink, 3 * small_pitch, 0.f);
-        for (int y = 0; y <= 64; ++y) {
-            float* dst = shrink + ((y + 1) % 3) * small_pitch + 16;
-            if (y < 64) {
-                const float* p = m;
-                pointwise<32, 16, false, true>(a + y * stride, dst, 64, p);
-            } else
-                std::fill_n(dst, 64 * 16, 0.f);
-            if (y > 0)
-                finish_row<16, 64>(shrink, y, line, a + (y - 1) * stride, m + (32 + 2) * 16);
-        }
-        m += residual_params;
-    }
-}
-
 struct Vec3 {
     float x, y, z;
     Vec3 cross(Vec3 b) const { return {y * b.z - z * b.y, z * b.x - x * b.z, x * b.y - y * b.x}; }
@@ -406,25 +196,24 @@ void pose(const Roi& roi, const float* z, fd_landmark_result& out) {
     out.roll = std::atan2(right.y, right.x) * degrees;
     out.pose_valid = 1;
 }
-} // namespace
+} // namespace fd::mesh
 
+using namespace fd::mesh;
 struct fd_mesh {
-    alignas(64) float weights[hot_count];
+    std::unique_ptr<float[]> weights;
+    std::unique_ptr<uint16_t[]> half;
     alignas(64) uint16_t tail[params - hot_count];
     std::shared_ptr<fd::Arena> arena;
-    struct Pool;
-    std::unique_ptr<Pool> pool;
+    std::unique_ptr<fd::Workers> pool;
+    ~fd_mesh() {
+        if (arena && pool && arena->pair == pool.get())
+            arena->pair = nullptr;
+    }
 
     float* workspace(int index = 0) const { return arena->begin() + index * workspace_floats; }
 
-    void forward(const fd_image& image, const Roi& roi, int count, fd_landmark_result& out,
-                 float* a) const {
-        const float* m = weights;
-        stream64(image, roi, a, m);
-        float* tmp = a + plane64;
-        stage<32, 64>(a, tmp, 32, 5, m);
-        stage<64, 128>(a, tmp, 16, 5, m);
-        assert(m == weights + hot_count);
+    void float_features(const fd_image& image, const Roi& roi, float* a, fd::Workers* pair) const {
+        Features<float>::run(image, roi, a, weights.get(), pair);
         // At 8x8 and below the input fits in 16x16x128 floats. Use the
         // released part of the plane for just one stage's coefficients.
         constexpr size_t small_plane = 16 * 16 * 128;
@@ -433,14 +222,27 @@ struct fd_mesh {
         const uint16_t* src = tail;
         for (int side : {8, 4, 2}) {
             widen(src, a + offset, last_stage_count);
-            m = a + offset;
-            stage<128, 128>(a, a + small_plane, side, 5, m);
+            const float* m = a + offset;
+            Features<float>::stage<128, 128>(a, a + small_plane, side, 5, m);
             assert(m == a + offset + last_stage_count);
             src += last_stage_count;
         }
         assert(src == tail + head_offset - hot_count);
+    }
+
+    void forward(const fd_image& image, const Roi& roi, int count, fd_landmark_result& out, float* a,
+                 bool split) const {
+        auto* pair = split ? pool.get() : nullptr;
+#ifdef FD_ARM_FP16
+        if (half)
+            half_features(image, roi, a, half.get(), tail, pair);
+        else
+#endif
+            float_features(image, roi, a, pair);
+        // Keep the presence, landmark and pose regressions in FP32.
+        const uint16_t* src = tail + head_offset - hot_count;
         widen(src, a + 512, 513 + 566);
-        m = a + 512;
+        const float* m = a + 512;
         out.presence = 1.f / (1.f + std::exp(-dense(a, m + 1, m[0])));
         if (!(out.presence >= 0.5f))
             return;
@@ -466,87 +268,11 @@ struct fd_mesh {
     }
 
     void evaluate(const fd_image& image, const fd_face& f, int count, fd_landmark_result& out,
-                  float* scratch) const {
+                  float* scratch, bool single = false) const {
         const float angle = std::atan2(f.points[3] - f.points[1], f.points[2] - f.points[0]);
         Roi roi{f.x + f.width / 2, f.y + f.height / 2, 1.5f * std::max(f.width, f.height) / 256,
                 std::cos(angle), std::sin(angle)};
-        forward(image, roi, count, out, scratch);
-    }
-};
-
-// One caller dispatches a frame and participates in the work. Threads and
-// scratch storage are created at initialization. No frame pointers survive run().
-struct fd_mesh::Pool {
-    const fd_mesh& mesh;
-    std::vector<std::thread> threads;
-    std::mutex mutex;
-    std::condition_variable ready, done;
-    bool stop = false;
-    unsigned generation = 0;
-    int pending = 0;
-    std::atomic<int> next{0};
-    const fd_image* image = nullptr;
-    const fd_face* faces = nullptr;
-    fd_landmark_result* results = nullptr;
-    int n = 0, points = 0;
-
-    explicit Pool(const fd_mesh& m) : mesh(m) {}
-    void start(int extra) {
-        threads.reserve(extra);
-        for (int i = 0; i < extra; ++i) {
-            threads.emplace_back([this, i] {
-                unsigned seen = 0;
-                std::unique_lock<std::mutex> lock(mutex);
-                for (;;) {
-                    ready.wait(lock, [&] { return stop || seen != generation; });
-                    if (stop)
-                        return;
-                    seen = generation;
-                    lock.unlock();
-                    consume(mesh.workspace(i + 1));
-                    lock.lock();
-                    if (--pending == 0)
-                        done.notify_one();
-                }
-            });
-        }
-    }
-    ~Pool() {
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            stop = true;
-        }
-        ready.notify_all();
-        for (auto& t : threads)
-            t.join();
-    }
-    void consume(float* work) {
-        for (;;) {
-            const int i = next.fetch_add(1, std::memory_order_relaxed);
-            if (i >= n)
-                break;
-            mesh.evaluate(*image, faces[i], points, results[i], work);
-        }
-    }
-    void run(const fd_image& im, const fd_face* input, int size, int count, fd_landmark_result* out,
-             float* caller) {
-        std::unique_lock<std::mutex> lock(mutex);
-        image = &im;
-        faces = input;
-        results = out;
-        n = size;
-        points = count;
-        next = 0;
-        pending = int(threads.size());
-        ++generation;
-        lock.unlock();
-        ready.notify_all();
-        consume(caller);
-        lock.lock();
-        done.wait(lock, [&] { return pending == 0; });
-        image = nullptr;
-        faces = nullptr;
-        results = nullptr;
+        forward(image, roi, count, out, scratch, single && pool && pool->pair());
     }
 };
 
@@ -573,17 +299,24 @@ static int create_mesh(fd_engine* engine, const char* path, int workers, fd_mesh
         return FD_INVALID;
     try {
         std::unique_ptr<fd_mesh> mesh(new fd_mesh);
-        if (!unpack(path, mesh->weights, mesh->tail))
+        if (fd::use_half())
+            mesh->half.reset(new uint16_t[hot_count]);
+        else
+            mesh->weights.reset(new float[hot_count]);
+        if (!unpack(path, mesh->weights.get(), mesh->half.get(), mesh->tail))
             return FD_MODEL_ERROR;
         const size_t needed = workspace_floats * workers;
-        mesh->arena = engine ? fd::share_arena(engine, needed) : std::make_shared<fd::Arena>();
+        mesh->arena =
+            engine ? fd::share_arena(engine, needed, workers == 2) : std::make_shared<fd::Arena>();
         if (!mesh->arena)
             return FD_INVALID;
         if (!engine)
             mesh->arena->reserve(needed);
         if (workers > 1) {
-            mesh->pool.reset(new fd_mesh::Pool(*mesh));
+            mesh->pool.reset(new fd::Workers);
             mesh->pool->start(workers - 1);
+            if (engine && workers == 2)
+                mesh->arena->pair = mesh->pool.get();
         }
         *out = mesh.release();
         return FD_OK;
@@ -611,8 +344,8 @@ size_t fd_mesh_memory_bytes(const fd_mesh* mesh) {
     if (!mesh)
         return 0;
     const auto* p = mesh->pool.get();
-    return sizeof(fd_mesh) + mesh->arena->bytes() +
-           (p ? sizeof(*p) + p->threads.capacity() * sizeof(std::thread) : 0);
+    const size_t hot = hot_count * (mesh->half ? sizeof(uint16_t) : sizeof(float));
+    return sizeof(fd_mesh) + hot + mesh->arena->bytes() + (p ? p->bytes() : 0);
 }
 int fd_landmarks(fd_mesh* mesh, const fd_image* im, const fd_face* f, int count,
                  fd_landmark_result* out) {
@@ -621,7 +354,7 @@ int fd_landmarks(fd_mesh* mesh, const fd_image* im, const fd_face* f, int count,
     *out = {};
     if (!mesh || !im || !f || !fd::valid_image(*im) || !valid_count(count) || !valid_face(*f, *im))
         return FD_INVALID;
-    mesh->evaluate(*im, *f, count, *out, mesh->workspace());
+    mesh->evaluate(*im, *f, count, *out, mesh->workspace(), true);
     return FD_OK;
 }
 int fd_landmarks_batch(fd_mesh* mesh, const fd_image* im, const fd_face* faces, int n, int count,
@@ -635,11 +368,20 @@ int fd_landmarks_batch(fd_mesh* mesh, const fd_image* im, const fd_face* faces, 
     for (int i = 0; i < n; ++i)
         if (faces[i].source == FD_PREDICTED || !valid_face(faces[i], *im))
             return FD_INVALID;
-    if (mesh->pool && n > 1)
-        mesh->pool->run(*im, faces, n, count, out, mesh->workspace());
-    else
+    if (mesh->pool && n > 1) {
+        std::atomic<int> next{0};
+        mesh->pool->run([&](int lane) {
+            float* work = mesh->workspace(lane);
+            for (;;) {
+                const int i = next.fetch_add(1, std::memory_order_relaxed);
+                if (i >= n)
+                    return;
+                mesh->evaluate(*im, faces[i], count, out[i], work);
+            }
+        });
+    } else
         for (int i = 0; i < n; ++i)
-            mesh->evaluate(*im, faces[i], count, out[i], mesh->workspace());
+            mesh->evaluate(*im, faces[i], count, out[i], mesh->workspace(), n == 1);
     return FD_OK;
 }
 }

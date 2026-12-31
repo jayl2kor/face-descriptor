@@ -12,6 +12,40 @@ def test_two_workers_reuse_crop_and_feature_storage():
         assert pair.memory < 3_100_000
 
 
+@pytest.mark.parametrize("edge,short", [(224, 128), (320, 192), (480, 288)])
+@pytest.mark.parametrize("width", [360, 720, 1080])
+def test_single_face_across_worker_boundary(width, edge, short):
+    height = width * 16 // 9
+    frame = np.full((height, width, 3), 87, np.uint8)
+    y = (height - width) // 2
+    frame[y : y + width] = cv2.resize(portrait()[16:208, 128:320], (width, width))
+    with Detector("fast", input_long=edge) as ref, Mesh() as serial:
+        with (
+            Detector("fast", input_long=edge) as det,
+            Mesh(workers=2, detector=det) as pair,
+        ):
+            initial = det.memory + pair.memory
+            assert initial <= 4_000_000
+            for i, angle in enumerate((0, 90, 180, 270)):
+                image = np.ascontiguousarray(np.rot90(frame, i))
+                expected = ref.detect(image, i * 33333, rotation=angle)
+                result = det.detect(image, i * 33333, rotation=angle)
+                assert (result.times.model_width, result.times.model_height) == (
+                    short,
+                    edge,
+                )
+                assert result.count == result.available == expected.count == 1
+                face = result.faces[0]
+                assert bytes(face) == bytes(expected.faces[0])
+                before = serial.predict(image, face, rotation=angle)
+                after = pair.predict(image, face, rotation=angle)
+                batch = pair.predict_batch(image, [face], rotation=angle)[0]
+                assert before.count == after.count == batch.count == 106
+                assert np.array_equal(before.xy, after.xy)
+                assert np.array_equal(before.xy, batch.xy)
+                assert det.memory + pair.memory == initial
+
+
 @pytest.mark.parametrize("edge", [320, 480])
 def test_paired_stream_reuses_storage_and_preserves_all_points(edge):
     im, _ = board(3840, 2160, 10)

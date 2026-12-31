@@ -6,7 +6,7 @@
 #include <cmath>
 
 namespace fd {
-std::shared_ptr<Arena> share_arena(fd_engine* engine, size_t minimum);
+std::shared_ptr<Arena> share_arena(fd_engine* engine, size_t minimum, bool paired);
 struct Rect {
     int x, y, w, h;
 };
