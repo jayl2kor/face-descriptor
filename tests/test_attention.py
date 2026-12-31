@@ -218,3 +218,68 @@ def test_lite_large_portrait_and_blank(fraction, angle):
         delta = np.linalg.norm(a.xy - b.xy, axis=1) / np.hypot(face.width, face.height)
         assert delta.mean() < 0.035 and delta[-2:].max() < 0.025
         assert model.predict(np.zeros_like(frame), face).count == 0
+
+
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+def test_lite_recovers_a_small_second_face_on_entry_and_after_reset(rotation):
+    crop = portrait()[16:208, 128:320]
+    single = np.full((1280, 720, 3), 87, np.uint8)
+    single[136:616, 12:492] = cv2.resize(crop, (480, 480))
+    pair = single.copy()
+    pair[890:1030, 450:590] = cv2.resize(crop, (140, 140))
+
+    def camera(frame):
+        # Store the same upright scene in each sensor orientation, with row padding.
+        rotated = np.rot90(frame, rotation // 90)
+        return np.pad(rotated, ((0, 0), (0, 13), (0, 0)))[:, :-13]
+
+    single, pair = camera(single), camera(pair)
+    with (
+        Detector("fast", input_long=96, hold_frames=0) as d,
+        Mesh(LITE, workers=1, detector=d) as mesh,
+    ):
+        base = d.detect(single, 0, rotation=rotation)
+        assert base.count == 1 and base.times.calls == 1
+        main_id = base.faces[0].id
+        # A still-image call should neither seed nor erase the live search history.
+        assert d.detect(pair, rotation=rotation).count == 2
+        for i in (1, 2):
+            result = d.detect(pair, i * 33333, rotation=rotation)
+            assert result.count == 2 and result.times.calls == 2
+            small, large = sorted(result, key=lambda f: f.width * f.height)
+            assert large.id == main_id and small.source == 4
+            assert all(f.last_detection_us == i * 33333 for f in result)
+            assert all(
+                m.count == 106 and np.isfinite(m.xy).all()
+                for m in mesh.predict_batch(pair, result)
+            )
+        for i in (3, 4):
+            remaining = d.detect(single, i * 33333, rotation=rotation)
+            assert remaining.count == 1 and remaining.faces[0].id == main_id
+        d.reset()
+        cold = d.detect(pair, 0, rotation=rotation)
+        assert cold.count == 2 and all(f.id != main_id for f in cold)
+        assert d.memory + mesh.memory <= 4_000_000
+
+
+def test_lite_landmarks_move_with_image_without_reusing_the_previous_points():
+    crop = cv2.resize(portrait()[16:208, 128:320], (480, 480))
+    aligned = []
+    with (
+        Detector("fast", input_long=96, hold_frames=0) as d,
+        Mesh(LITE, workers=1, detector=d) as m,
+    ):
+        for i in range(8):
+            x, y = 80 + i * 4, 420 + int(np.sin(i) * 7)
+            frame = np.full((1280, 720, 3), 87, np.uint8)
+            frame[y : y + 480, x : x + 480] = crop
+            result = d.detect(frame, i * 33333)
+            assert result.count == 1 and result.faces[0].source != 2
+            mark = m.predict(frame, result.faces[0])
+            assert mark.count == 106
+            aligned.append(mark.xy - [x, y])
+        # After removing the known translation the residual is below one
+        # source pixel on average. A frozen overlay drifts by several pixels.
+        assert np.linalg.norm(np.diff(aligned, axis=0), axis=-1).mean() < 1
+        assert m.predict(np.zeros_like(frame), result.faces[0]).count == 0
+        assert d.detect(np.zeros_like(frame), 8 * 33333).count == 0

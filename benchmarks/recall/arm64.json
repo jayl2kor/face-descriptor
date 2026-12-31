@@ -1,0 +1,87 @@
+{
+  "platform": "Android arm64-v8a, qemu-aarch64-static, 1 worker, NV12, edge 96",
+  "library_sha256": "0a048ccd4573c70ee3c6a1b09440a7f4533b282519030d0569516cbccfb12c3f",
+  "model_sha256": "b5adddf54d0bee1b7fdb389c73d1efe80c319c00888fcc71820a8ee71a126ffe",
+  "max": {
+    "arithmetic": "FP16",
+    "closeups": [
+      {
+        "cropped": false,
+        "frames": 288,
+        "single_face_iou_50_and_all_106": 288,
+        "min_iou": 0.644364,
+        "frames_with_points_outside_image": 0
+      },
+      {
+        "cropped": true,
+        "frames": 128,
+        "single_face_iou_50_and_all_106": 128,
+        "min_iou": 0.716324,
+        "frames_with_points_outside_image": 98
+      }
+    ],
+    "identical_1_vs_2_workers": {
+      "widths": [
+        360,
+        720,
+        1080
+      ],
+      "detector_edges": [
+        96,
+        128,
+        160,
+        224,
+        320,
+        480
+      ],
+      "people": [
+        1,
+        2
+      ],
+      "frames": 36,
+      "faces": 54
+    },
+    "sdk_bytes": 1713272
+  },
+  "cortex-a53": {
+    "arithmetic": "FP32",
+    "closeups": [
+      {
+        "cropped": false,
+        "frames": 288,
+        "single_face_iou_50_and_all_106": 288,
+        "min_iou": 0.64422,
+        "frames_with_points_outside_image": 0
+      },
+      {
+        "cropped": true,
+        "frames": 128,
+        "single_face_iou_50_and_all_106": 128,
+        "min_iou": 0.715937,
+        "frames_with_points_outside_image": 98
+      }
+    ],
+    "identical_1_vs_2_workers": {
+      "widths": [
+        360,
+        720,
+        1080
+      ],
+      "detector_edges": [
+        96,
+        128,
+        160,
+        224,
+        320,
+        480
+      ],
+      "people": [
+        1,
+        2
+      ],
+      "frames": 36,
+      "faces": 54
+    },
+    "sdk_bytes": 1908408
+  }
+}
