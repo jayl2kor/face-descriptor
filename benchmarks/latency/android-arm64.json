@@ -1,0 +1,200 @@
+[
+  {
+    "precision": "fp16",
+    "width": 720,
+    "edge": 224,
+    "detection_equal": true,
+    "points": 106,
+    "mean_px": 3.011474,
+    "max_px": 6.402365,
+    "mean_pct": 0.65316,
+    "iris_pct": 0.121176
+  },
+  {
+    "precision": "fp16",
+    "width": 720,
+    "edge": 320,
+    "detection_equal": true,
+    "points": 106,
+    "mean_px": 3.025203,
+    "max_px": 6.533257,
+    "mean_pct": 0.629215,
+    "iris_pct": 0.400637
+  },
+  {
+    "precision": "fp16",
+    "width": 720,
+    "edge": 480,
+    "detection_equal": true,
+    "points": 106,
+    "mean_px": 3.344305,
+    "max_px": 8.241851,
+    "mean_pct": 0.681044,
+    "iris_pct": 0.329833
+  },
+  {
+    "precision": "fp16",
+    "width": 1080,
+    "edge": 224,
+    "detection_equal": true,
+    "points": 106,
+    "mean_px": 4.573264,
+    "max_px": 9.900032,
+    "mean_pct": 0.660722,
+    "iris_pct": 0.136551
+  },
+  {
+    "precision": "fp16",
+    "width": 1080,
+    "edge": 320,
+    "detection_equal": true,
+    "points": 106,
+    "mean_px": 4.563615,
+    "max_px": 9.897936,
+    "mean_pct": 0.632794,
+    "iris_pct": 0.397037
+  },
+  {
+    "precision": "fp16",
+    "width": 1080,
+    "edge": 480,
+    "detection_equal": true,
+    "points": 106,
+    "mean_px": 4.888641,
+    "max_px": 12.080447,
+    "mean_pct": 0.663825,
+    "iris_pct": 0.28496
+  },
+  {
+    "precision": "fp16",
+    "width": 360,
+    "edge": 224,
+    "detection_equal": true,
+    "points": 106,
+    "mean_px": 1.589637,
+    "max_px": 2.912342,
+    "mean_pct": 0.689768,
+    "iris_pct": 0.07238
+  },
+  {
+    "precision": "fp16",
+    "width": 360,
+    "edge": 320,
+    "detection_equal": true,
+    "points": 106,
+    "mean_px": 1.565719,
+    "max_px": 3.499354,
+    "mean_pct": 0.652102,
+    "iris_pct": 0.386321
+  },
+  {
+    "precision": "fp16",
+    "width": 360,
+    "edge": 480,
+    "detection_equal": true,
+    "points": 106,
+    "mean_px": 1.570182,
+    "max_px": 4.024656,
+    "mean_pct": 0.640763,
+    "iris_pct": 0.290887
+  },
+  {
+    "precision": "fp32",
+    "width": 720,
+    "edge": 224,
+    "detection_equal": true,
+    "points": 106,
+    "mean_px": 3.057246,
+    "max_px": 6.65763,
+    "mean_pct": 0.662253,
+    "iris_pct": 0.123869
+  },
+  {
+    "precision": "fp32",
+    "width": 720,
+    "edge": 320,
+    "detection_equal": true,
+    "points": 106,
+    "mean_px": 3.03778,
+    "max_px": 6.546383,
+    "mean_pct": 0.631681,
+    "iris_pct": 0.40228
+  },
+  {
+    "precision": "fp32",
+    "width": 720,
+    "edge": 480,
+    "detection_equal": true,
+    "points": 106,
+    "mean_px": 3.328812,
+    "max_px": 8.226943,
+    "mean_pct": 0.677773,
+    "iris_pct": 0.300292
+  },
+  {
+    "precision": "fp32",
+    "width": 1080,
+    "edge": 224,
+    "detection_equal": true,
+    "points": 106,
+    "mean_px": 4.545937,
+    "max_px": 9.940015,
+    "mean_pct": 0.65658,
+    "iris_pct": 0.121898
+  },
+  {
+    "precision": "fp32",
+    "width": 1080,
+    "edge": 320,
+    "detection_equal": true,
+    "points": 106,
+    "mean_px": 4.546395,
+    "max_px": 9.76048,
+    "mean_pct": 0.629988,
+    "iris_pct": 0.417573
+  },
+  {
+    "precision": "fp32",
+    "width": 1080,
+    "edge": 480,
+    "detection_equal": true,
+    "points": 106,
+    "mean_px": 4.821913,
+    "max_px": 11.936586,
+    "mean_pct": 0.654885,
+    "iris_pct": 0.285753
+  },
+  {
+    "precision": "fp32",
+    "width": 360,
+    "edge": 224,
+    "detection_equal": true,
+    "points": 106,
+    "mean_px": 1.607797,
+    "max_px": 3.020003,
+    "mean_pct": 0.697632,
+    "iris_pct": 0.077999
+  },
+  {
+    "precision": "fp32",
+    "width": 360,
+    "edge": 320,
+    "detection_equal": true,
+    "points": 106,
+    "mean_px": 1.552546,
+    "max_px": 3.399722,
+    "mean_pct": 0.646068,
+    "iris_pct": 0.39083
+  },
+  {
+    "precision": "fp32",
+    "width": 360,
+    "edge": 480,
+    "detection_equal": true,
+    "points": 106,
+    "mean_px": 1.534466,
+    "max_px": 3.905411,
+    "mean_pct": 0.626318,
+    "iris_pct": 0.305174
+  }
+]
