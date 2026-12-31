@@ -4,34 +4,37 @@
 
 ## 갤럭시에서 바로 써 보기
 
-**[갤럭시 테스트 APK 다운로드](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.1/fdsdk-galaxy-arm64.apk)** · [배포 파일 전체](https://github.com/jayl2kor/face-descriptor/releases/tag/v0.1.0-android.1) · [SHA-256 확인](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.1/SHA256SUMS.txt)
+**[갤럭시 테스트 APK 다운로드](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.2/fdsdk-galaxy-arm64.apk)** · [배포 파일 전체](https://github.com/jayl2kor/face-descriptor/releases/tag/v0.1.0-android.2) · [SHA-256 확인](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.2/SHA256SUMS.txt)
 
 Android 7.0 이상, 64비트 ARM 앱을 지원하는 기기용이다. APK는 테스트 인증서로 서명했다. [설치 방법과 Kotlin 예제](docs/android-106.md)를 참고한다.
 
 1. 갤럭시에서 APK를 설치한 뒤 **FDSDK 106**을 연다. 확대된 얼굴에 검출 상자와 106점이 표시된다. 사진을 누르면 전체 사진과 얼굴별 확대 화면을 번갈아 볼 수 있다.
 2. **사진 선택**으로 기기의 사진을 확인한다. 최대 10명을 처리한다. 앱은 카메라, 전체 사진 접근, 인터넷 권한을 요청하지 않는다.
-3. **4K 성능 측정**에서 검출 긴 변 320px 또는 480px를 고르고 **측정 시작**을 누른다. CPU 2스레드로 내장 영상을 반복 재생한다. **측정 JSON 공유**로 기종, Android API와 수치만 내보낼 수 있다.
+3. **검출과 106점 성능 측정**에서 720×1280 또는 1080×1920을 선택한다. 기본값은 720×1280, 긴 변 224px, 600프레임·30fps다. **측정 시작**을 누르면 호출 평균과 P95, 얼굴 위치, 106점, 전원 처리 수, SDK 메모리가 표시된다. **측정 JSON 공유**로 결과를 내보낼 수 있다.
+
+한 명이 크게 나오는 9:16 영상은 `Face106.open(context, 224)`로 시작한다. 원본은 그대로 넘긴다. SDK가 위치 검출에만 128×224를 쓰고, 각 얼굴의 106점은 원본에서 계산한다. **작은 얼굴이나 단체 촬영은 320·480도 비교한다.** 224는 검출 수가 줄어들 수 있다. [크기별 검출 결과와 성능 시험](docs/17-portrait-106.md)
 
 <p>
   <img src="docs/images/android-106.png" width="254" alt="기본 샘플 얼굴에 106점을 표시한 확대 화면">
-  <img src="docs/images/android-4k.png" width="254" alt="4K 입력에서 검출 크기와 시험 프레임 수를 선택하는 화면">
 </p>
 
-위 화면은 Android 7.0 ARM64 에뮬레이터에서 배포용 APK를 실행해 촬영했다. 4K 측정에는 같은 얼굴을 열 위치에 놓고 움직인 샘플을 사용한다. 실제 카메라와 필터를 연결할 때는 입력 변환과 화면 출력 시간도 측정해야 한다.
+위 사진은 이전 시험판의 Android 7.0 ARM64 에뮬레이터 화면이다. 세로 시험은 같은 한 명 샘플을 세 가지 해상도로 재생한다. 4K 측정에는 같은 얼굴을 열 위치에 놓고 움직인 샘플을 사용한다. 실제 카메라와 필터를 연결할 때는 입력 변환과 화면 출력 시간도 측정해야 한다.
 
 | 용도 | 다운로드 | 포함 내용 |
 | --- | --- | --- |
-| 갤럭시에서 설치 후 확인 | [APK](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.1/fdsdk-galaxy-arm64.apk) | 사진 106점 표시와 4K 측정 화면 |
-| Kotlin·Java 앱 연동 | [AAR](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.1/fdsdk-android-arm64.aar) | `org.fdsdk.Face106`, JNI, ARM64 라이브러리, 모델 |
-| C·C++ 연동 및 ADB 측정 | [네이티브 ZIP](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.1/fdsdk-android-arm64-106.zip) | 헤더, 공유 라이브러리, 모델, 예제, 4K 입력, 측정 도구 |
+| 갤럭시에서 설치 후 확인 | [APK](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.2/fdsdk-galaxy-arm64.apk) | 사진 106점 표시와 360p·720p·1080p·4K 측정 |
+| Kotlin·Java 앱 연동 | [AAR](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.2/fdsdk-android-arm64.aar) | `org.fdsdk.Face106`, JNI, ARM64 라이브러리, 모델 |
+| C·C++ 연동 및 ADB 측정 | [네이티브 ZIP](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.2/fdsdk-android-arm64-106.zip) | 헤더, 공유 라이브러리, 모델, 예제, NV12 입력 4종, 일괄 측정 도구 |
 
 ## 성능과 검증 범위
 
-[CPU 2코어 성능 보고서 다운로드](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.1/fdsdk-106-report.html) · 샘플 사진과 검출 크기별 측정 결과를 포함한다. 내려받은 HTML 파일을 브라우저에서 열면 된다.
+현재 Android 시험판은 얼굴이 한 명일 때도 호출 스레드와 작업 스레드가 함께 처리한다. 지원되는 ARM64 CPU에서는 NEON FP16 합성곱을 사용한다. 이전 버전과 같은 320·480 설정도 사용할 수 있다. **새 버전의 Galaxy S10 속도와 3~4배 개선 여부는 아직 확인하지 않았다.** [시험 조건과 한계](docs/17-portrait-106.md) · [ADB 측정 방법](docs/android-106.md)
+
+[이전 4K CPU 2코어 성능 보고서 다운로드](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.1/fdsdk-106-report.html) · 샘플 사진과 검출 크기별 측정 결과를 포함한다. 내려받은 HTML 파일을 브라우저에서 열면 된다.
 
 **현재 단계는 실험용 SDK 0.1이다.** 일반 영상에는 `adaptive`, 사진에는 `photo`, 작은 얼굴이 중요한 오프라인 검토에는 `accurate`를 우선 권한다. 원본을 공개하기 전에는 결과를 검수해야 한다. 실기기와 각도별 검증 상태는 [구현 결과와 사양 대조표](docs/12-implementation-results.md)에 정리했다.
 
-**CPU 2스레드에서 검출기와 랜드마크의 합산 메모리는 3.46MB다.** Linux 2코어, 4K 30fps, 검출 320×192의 2분 시험에서 3,600프레임 모두 10명 전원의 106점을 반환했다. 랜드마크는 평균 9.43ms, P95 11.38ms로 매 프레임 10ms 목표에는 미달했다. 실기기는 미측정이다. [최신 결과와 한계](docs/16-compact-106.md) · [106점 확대 보기](benchmarks/compact/sample.html) · [이전 측정](docs/15-two-core-106.md)
+**이전 4K 시험의 CPU 2스레드 합산 메모리는 3.46MB였다.** Linux 2코어, 4K 30fps, 검출 320×192의 2분 시험에서 3,600프레임 모두 10명 전원의 106점을 반환했다. 랜드마크는 평균 9.43ms, P95 11.38ms로 매 프레임 10ms 목표에는 미달했다. 실기기는 미측정이다. [이전 4K 시험 결과](docs/16-compact-106.md) · [106점 확대 보기](benchmarks/compact/sample.html) · [이전 측정](docs/15-two-core-106.md)
 
 ## 바로 실행하기
 
@@ -109,7 +112,7 @@ with Detector("fast", input_long=320) as detector, Mesh(workers=2, detector=dete
 | `photo` | 640 | 64 | 고해상도 전역 1회. 사진에서 우선 시도한다. |
 | `accurate` | 640 | 64 | 전역과 원본 타일을 모두 검사한다. 4K에서는 처리 시간이 크게 늘어난다. |
 
-입력 종횡비를 유지하고 32배수로 패딩한다. 16대9 영상에서 320은 320×192가 된다. `score`, `min_face`, `max_faces`, `input_long`, `refine_interval`, `motion_regions`, `tile_size`, `tile_overlap`, `tile_budget`, `hold_frames` 등은 엔진 생성 때 설정한다. `min_face`는 원본 상자의 짧은 변에 대한 출력 필터다. 임계값보다 큰 얼굴의 검출을 보장하지 않는다.
+입력 종횡비를 유지하고 32배수로 패딩한다. 가로 16대9 영상에서 224는 224×128, 320은 320×192, 480은 480×288이 된다. `score`, `min_face`, `max_faces`, `input_long`, `refine_interval`, `motion_regions`, `tile_size`, `tile_overlap`, `tile_budget`, `hold_frames` 등은 엔진 생성 때 설정한다. `min_face`는 원본 상자의 짧은 변에 대한 출력 필터다. 임계값보다 큰 얼굴의 검출을 보장하지 않는다.
 
 ## 입력과 실패 처리
 

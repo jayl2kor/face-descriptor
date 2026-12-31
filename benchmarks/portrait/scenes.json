@@ -1,0 +1,176 @@
+{
+  "224": {
+    "regular": {
+      "frames": 4,
+      "truth": 40,
+      "matched": 40,
+      "found": 40,
+      "landmarks": 40
+    },
+    "small": {
+      "frames": 4,
+      "truth": 40,
+      "matched": 0,
+      "found": 0,
+      "landmarks": 0
+    },
+    "mixed": {
+      "frames": 4,
+      "truth": 40,
+      "matched": 20,
+      "found": 20,
+      "landmarks": 20
+    },
+    "large": {
+      "frames": 4,
+      "truth": 4,
+      "matched": 4,
+      "found": 4,
+      "landmarks": 4
+    },
+    "dark": {
+      "frames": 4,
+      "truth": 40,
+      "matched": 40,
+      "found": 40,
+      "landmarks": 40
+    },
+    "occluded": {
+      "frames": 4,
+      "truth": 40,
+      "matched": 20,
+      "found": 20,
+      "landmarks": 20
+    },
+    "roll": {
+      "frames": 4,
+      "truth": 40,
+      "matched": 40,
+      "found": 40,
+      "landmarks": 40
+    },
+    "group": {
+      "frames": 48,
+      "truth": 576,
+      "matched": 0,
+      "found": 0,
+      "landmarks": 0
+    }
+  },
+  "320": {
+    "regular": {
+      "frames": 4,
+      "truth": 40,
+      "matched": 40,
+      "found": 40,
+      "landmarks": 40
+    },
+    "small": {
+      "frames": 4,
+      "truth": 40,
+      "matched": 0,
+      "found": 0,
+      "landmarks": 0
+    },
+    "mixed": {
+      "frames": 4,
+      "truth": 40,
+      "matched": 20,
+      "found": 20,
+      "landmarks": 20
+    },
+    "large": {
+      "frames": 4,
+      "truth": 4,
+      "matched": 4,
+      "found": 4,
+      "landmarks": 4
+    },
+    "dark": {
+      "frames": 4,
+      "truth": 40,
+      "matched": 40,
+      "found": 40,
+      "landmarks": 40
+    },
+    "occluded": {
+      "frames": 4,
+      "truth": 40,
+      "matched": 40,
+      "found": 40,
+      "landmarks": 40
+    },
+    "roll": {
+      "frames": 4,
+      "truth": 40,
+      "matched": 40,
+      "found": 40,
+      "landmarks": 40
+    },
+    "group": {
+      "frames": 48,
+      "truth": 576,
+      "matched": 401,
+      "found": 454,
+      "landmarks": 306
+    }
+  },
+  "480": {
+    "regular": {
+      "frames": 4,
+      "truth": 40,
+      "matched": 40,
+      "found": 40,
+      "landmarks": 40
+    },
+    "small": {
+      "frames": 4,
+      "truth": 40,
+      "matched": 0,
+      "found": 0,
+      "landmarks": 0
+    },
+    "mixed": {
+      "frames": 4,
+      "truth": 40,
+      "matched": 20,
+      "found": 20,
+      "landmarks": 20
+    },
+    "large": {
+      "frames": 4,
+      "truth": 4,
+      "matched": 4,
+      "found": 4,
+      "landmarks": 4
+    },
+    "dark": {
+      "frames": 4,
+      "truth": 40,
+      "matched": 40,
+      "found": 40,
+      "landmarks": 40
+    },
+    "occluded": {
+      "frames": 4,
+      "truth": 40,
+      "matched": 40,
+      "found": 40,
+      "landmarks": 40
+    },
+    "roll": {
+      "frames": 4,
+      "truth": 40,
+      "matched": 40,
+      "found": 40,
+      "landmarks": 40
+    },
+    "group": {
+      "frames": 48,
+      "truth": 576,
+      "matched": 575,
+      "found": 576,
+      "landmarks": 575
+    }
+  }
+}
