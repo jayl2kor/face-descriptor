@@ -172,6 +172,7 @@ int fd_replay(int argc, const char* const* argv, FILE* output) {
     samples.reserve(slots);
     int dropped = 0, late = 0, low = FD_CAPACITY, high = 0, predicted = 0, overflow = 0;
     int mesh_calls = 0, mesh_ok = 0, extra = 0;
+    int first_width = 0, first_height = 0, reduced_scans = 0;
     int within_5400 = 0, within_6400 = 0;
     int complete = 0, passed = 0, over = 0, wall_over = 0;
     int passed10 = 0, over10 = 0, wall_over10 = 0;
@@ -244,6 +245,11 @@ int fd_replay(int argc, const char* const* argv, FILE* output) {
         }
         if (i < 0)
             continue;
+        if (samples.empty()) {
+            first_width = r.times.model_width;
+            first_height = r.times.model_height;
+        }
+        reduced_scans += edge == 96 && std::max(r.times.model_width, r.times.model_height) == 80;
         const auto available = fps ? start + offset(i) : begin;
         const bool timely = finish - available <= std::chrono::milliseconds(5);
         const bool mesh_timely = finish - detected <= std::chrono::milliseconds(10);
@@ -307,6 +313,8 @@ int fd_replay(int argc, const char* const* argv, FILE* output) {
         fps, samples.size(), dropped, late, extra, low, high, predicted, overflow, dense, mesh_calls,
         mesh_ok, fd_memory_bytes(detector), fd_mesh_memory_bytes(raw), elapsed,
         1000. * samples.size() / elapsed, 100 * cpu_ms / elapsed, allowed, last_cpu);
+    std::fprintf(output, ",\"first_network\":[%d,%d],\"reduced_scan_frames\":%d", first_width,
+                 first_height, reduced_scans);
     std::fprintf(output,
                  ",\"workers\":%d,\"expected_faces\":%d,\"first_call_ms\":%.6f,\"budget_ms\":10,"
                  "\"wall_over_5ms\":%d,\"arrival_over_5ms\":%d,\"all_106_frames\":%d,"

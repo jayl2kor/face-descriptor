@@ -109,13 +109,20 @@ public final class Smoke {
             invalid(() -> session.processRgba(rgba, 720, 1280, 2880, 0, -1, result));
         }
         try (Face106 near = new Face106(models, 96);
+             Face106 explicit = new Face106(models, 96, Face106.Model.LITE_64, 1);
              FileInputStream in = new FileInputStream(new File(input.getParentFile(), "duo-720.nv12"))) {
             frame.clear();
             while (frame.hasRemaining()) check(in.getChannel().read(frame) > 0);
             frame.flip();
-            near.process(frame, 720, 1280, 720, Face106.Yuv.NV12, 0, 0, result);
-            check(result.complete() && result.size() == 2);
-            check(result.pointCount(0) == 106 && result.pointCount(1) == 106);
+            Face106.Result expected = new Face106.Result();
+            Face106.Result actual = new Face106.Result();
+            for (int step = 0; step < 4; ++step) {
+                near.process(frame, 720, 1280, 720, Face106.Yuv.NV12, 0, step * 33333L, actual);
+                explicit.process(frame, 720, 1280, 720, Face106.Yuv.NV12, 0, step * 33333L, expected);
+                check(actual.complete() && actual.size() == 2 && expected.complete() && expected.size() == 2);
+                check(Arrays.equals(actual.xy, expected.xy) && Arrays.equals(actual.boxes, expected.boxes));
+                check(near.memoryBytes() == explicit.memoryBytes() && near.memoryBytes() <= 4_000_000);
+            }
         }
         for (int w : new int[]{360, 720, 1080}) {
             File raw = new File(input.getParentFile(), "input-" + w + ".nv12");
@@ -128,12 +135,14 @@ public final class Smoke {
                                    Face106.Model.NEAR_112, 1, rgba, 2);
                     Replay.measure(models, duo, new File(report + "-lite"), w, edge, 4, 0,
                                    Face106.Model.LITE_80, 1, rgba, 2);
+                    Replay.measure(models, duo, new File(report + "-lite64"), w, edge, 4, 0,
+                                   Face106.Model.LITE_64, 1, rgba, 2);
                 }
                 for (Face106.Model model : Face106.Model.values()) {
                     File out = new File(args[2] + "-" + w + "-" + edge + "-" + model.name());
                     Replay.measure(models, raw, out, w, edge, 4, 0, model, 1, false, 1);
                     if (model == Face106.Model.WSP_192 || model == Face106.Model.NEAR_112 ||
-                            model == Face106.Model.LITE_80) {
+                            model == Face106.Model.LITE_80 || model == Face106.Model.LITE_64) {
                         Replay.measure(models, raw, new File(out + "-rgba"), w, edge, 4, 0, model, 1, true, 1);
                         Replay.measure(models, raw, new File(out + "-pair"), w, edge, 4, 0, model, 2, false, 1);
                     }

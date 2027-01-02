@@ -217,6 +217,7 @@ if __name__ == "__main__":
         "--model",
         choices=(
             "mesh-80.fd",
+            "mesh-64.fd",
             "mesh.fd",
             "mesh-192.fd",
             "mesh-192-wsp.fd",

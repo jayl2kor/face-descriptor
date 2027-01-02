@@ -46,7 +46,7 @@ public final class GalaxyActivity extends Activity {
     private int focus;
     private Button sample, choose, measure, share;
     private static final Face106.Model[] MODELS = {
-        Face106.Model.LITE_80, Face106.Model.NEAR_112, Face106.Model.WSP_192,
+        Face106.Model.LITE_64, Face106.Model.LITE_80, Face106.Model.NEAR_112, Face106.Model.WSP_192,
         Face106.Model.FAST_192, Face106.Model.STANDARD_256
     };
     private static final int[] EDGES = {96, 128, 160, 224, 320, 480};
@@ -104,9 +104,9 @@ public final class GalaxyActivity extends Activity {
         input = spinner(bench, "720 × 1280 · 1명", "720 × 1280 · 2명",
                 "1080 × 1920 · 1명", "1080 × 1920 · 2명",
                 "360 × 640 · 1명", "360 × 640 · 2명", "3840 × 2160 · 10명");
-        edge = spinner(bench, "검출 96px · 근거리", "검출 128px · 근거리", "검출 긴 변 160px",
+        edge = spinner(bench, "검출 96/80px · 자동", "검출 128px · 근거리", "검출 긴 변 160px",
                 "검출 긴 변 224px", "검출 긴 변 320px", "검출 긴 변 480px");
-        landmark = spinner(bench, "106점 80px · 고속", "106점 112px · 근거리", "106점 WSP · 128/192px",
+        landmark = spinner(bench, "106점 64px · 고속", "106점 80px", "106점 112px · 근거리", "106점 WSP · 128/192px",
                 "106점 192px · 컬러", "106점 256px · 기존");
         workers = spinner(bench, "CPU 1스레드", "CPU 2스레드");
         format = spinner(bench, "NV12 · 카메라", "RGBA · 읽기 완료 후");
@@ -117,7 +117,7 @@ public final class GalaxyActivity extends Activity {
         progress.setIndeterminate(true);
         progress.setVisibility(View.GONE);
         bench.addView(progress, -1, dp(12));
-        report = text(bench, "96px는 작은 얼굴을 원본에서 추가로 찾습니다. 누락이 계속되면 224px 이상과 WSP를 비교하세요.", 15, INK, false);
+        report = text(bench, "96px 모드는 가까운 얼굴이 안정적으로 잡히면 80px로 전환합니다. 작은 얼굴은 원본에서 추가로 찾습니다.", 15, INK, false);
         report.setTextIsSelectable(true);
         share = button(row(bench), "측정 JSON 공유", false);
         share.setVisibility(View.GONE);
@@ -242,14 +242,17 @@ public final class GalaxyActivity extends Activity {
 
     private static String summarize(JSONObject data) throws JSONException {
         JSONArray net = data.getJSONArray("network");
+        JSONArray first = data.getJSONArray("first_network");
         JSONArray wall = data.getJSONArray("wall_ms");
         JSONArray lm = data.getJSONArray("landmarks_ms");
         int n = data.getInt("slots");
         return String.format(Locale.KOREA,
-                "%d × %d → %d × %d  ·  %s\n" +
+                "%d × %d  ·  %s\n" +
+                "검출 처음 %d × %d  ·  마지막 %d × %d\n" +
+                "축소 검출 %d프레임  ·  추가 검사 %d프레임\n" +
                 "%s · %s · %s · CPU %d스레드\n" +
                 "재생 중 앱 CPU   %.1f%%  ·  %.1f fps\n\n" +
-                "호출 평균   %.2f ms  ·  P95   %.2f ms\n" +
+                "호출 평균 %.2f  ·  P50 %.2f  ·  P95 %.2f ms\n" +
                 "얼굴 위치 평균   %.2f ms\n" +
                 "106점 평균   %.2f ms  ·  P95   %.2f ms\n" +
                 "106점 첫 실행   %.3f ms  ·  측정 최대   %.3f ms\n" +
@@ -262,11 +265,13 @@ public final class GalaxyActivity extends Activity {
                 "대기 포함 5ms 이내   %d / %d\n" +
                 "대기 포함 10ms 이내   %d / %d\n" +
                 "SDK 메모리   %,d B",
-                data.getInt("width"), data.getInt("height"), net.getInt(0), net.getInt(1),
+                data.getInt("width"), data.getInt("height"),
                 data.getInt("fps_target") == 0 ? "최대 속도" : "30fps",
+                first.getInt(0), first.getInt(1), net.getInt(0), net.getInt(1),
+                data.getInt("reduced_scan_frames"), data.getInt("extra_pass_frames"),
                 data.getString("landmark_model"), data.getString("input_format"), data.getString("backend"),
                 data.getInt("workers"), data.getDouble("cpu_one_core_pct"), data.getDouble("fps"),
-                wall.getDouble(0), wall.getDouble(2), data.getJSONArray("detect_ms").getDouble(0),
+                wall.getDouble(0), wall.getDouble(1), wall.getDouble(2), data.getJSONArray("detect_ms").getDouble(0),
                 lm.getDouble(0), lm.getDouble(2), data.getDouble("first_landmarks_ms"), lm.getDouble(4),
                 data.getInt("all_landmarks_within_3ms"), n,
                 data.getBoolean("landmarks_3ms_and_memory_pass") ? "통과" : "미달",

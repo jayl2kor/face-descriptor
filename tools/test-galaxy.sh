@@ -24,7 +24,7 @@ unzip -q "$apk" -d "$stage/apk"
 for lib in libfdsdk.so libfdsdk_jni.so; do
     cmp "$stage/aar/jni/arm64-v8a/$lib" "$stage/apk/lib/arm64-v8a/$lib"
 done
-for model in yunet.fd mesh.fd mesh-192.fd mesh-192-wsp.fd mesh-112.fd mesh-80.fd; do
+for model in yunet.fd mesh.fd mesh-192.fd mesh-192-wsp.fd mesh-112.fd mesh-80.fd mesh-64.fd; do
     cmp "models/$model" "$stage/aar/assets/fdsdk/$model"
     cmp "models/$model" "$stage/apk/assets/fdsdk/$model"
 done
@@ -61,7 +61,8 @@ for w in (360, 720, 1080):
     for edge, short in ((96, 64), (128, 96), (160, 96), (224, 128), (320, 192), (480, 288)):
         for suffix, fmt, model in (("", "NV12", "WSP_192"), ("-rgba", "RGBA", "WSP_192"),
                                    ("-near", "NV12", "NEAR_112"), ("-rgba-near", "RGBA", "NEAR_112"),
-                                   ("-lite", "NV12", "LITE_80"), ("-rgba-lite", "RGBA", "LITE_80")):
+                                   ("-lite", "NV12", "LITE_80"), ("-rgba-lite", "RGBA", "LITE_80"),
+                                   ("-lite64", "NV12", "LITE_64"), ("-rgba-lite64", "RGBA", "LITE_64")):
             row = json.loads(Path(f"{sys.argv[1]}-duo-{w}-{edge}{suffix}").read_text())
             assert row["expected_faces"] == row["count_min"] == row["count_max"] == 2
             assert row["landmark_model"] == model and row["input_format"] == fmt
@@ -69,7 +70,12 @@ for w in (360, 720, 1080):
             assert row["all_landmarks_within_3ms"] == 4 - row["landmarks_over_3ms"]
             assert row["hold_frames"] == row["predicted_frames"] == row["skipped"] == 0
             assert row["workers"] == 1 and 0 < row["sdk_bytes"] <= 4_000_000
+            assert row["first_network"] == [short, edge]
+            assert row["reduced_scan_frames"] == (2 if edge == 96 else 0)
         for model, side, workers, suffix, fmt in (
+            ("LITE_64", 64, 1, "", "NV12"),
+            ("LITE_64", 64, 1, "-rgba", "RGBA"),
+            ("LITE_64", 64, 2, "-pair", "NV12"),
             ("LITE_80", 80, 1, "", "NV12"),
             ("LITE_80", 80, 1, "-rgba", "RGBA"),
             ("LITE_80", 80, 2, "-pair", "NV12"),
@@ -92,11 +98,13 @@ for w in (360, 720, 1080):
             )
             assert r["input_format"] == fmt and r["cpu_one_core_pct"] >= 0
             assert 0 <= r["all_106_wall_within_5400us"] <= r["all_106_wall_within_6400us"] <= 4
-            assert (r["width"], r["height"], r["network"]) == (w, w * 16 // 9, [short, edge])
+            assert (r["width"], r["height"], r["first_network"]) == (w, w * 16 // 9, [short, edge])
+            assert r["network"] == ([48, 80] if edge == 96 else [short, edge])
+            assert r["reduced_scan_frames"] == (2 if edge == 96 else 0)
             assert r["workers"] == workers and r["paired_workspace"] and r["process_every_frame"]
             assert r["slots"] == r["all_106_frames"] == r["mesh_ok"] == 4, r
             assert r["hold_frames"] == r["predicted_frames"] == r["skipped"] == 0
             assert 0 < r["sdk_bytes"] <= 4_000_000
 print("Two-face replay: 3 sizes x 6 edges x NV12 and RGBA OK")
-print("Portrait replay: 3 sizes x 6 edges x 11 model, format and worker combinations OK")
+print("Portrait replay: 3 sizes x 6 edges x 14 model, format and worker combinations OK")
 PY
