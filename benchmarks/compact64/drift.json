@@ -1,0 +1,42 @@
+{
+  "previous": [
+    {
+      "people": 1,
+      "complete_frames": 9000,
+      "id_change_frames": 0,
+      "extra_pass_frames": 0,
+      "min_box_iou": 0.95036518,
+      "max_mean_shift_px": 1.211924,
+      "max_point_shift_px": 2.916588
+    },
+    {
+      "people": 2,
+      "complete_frames": 9000,
+      "id_change_frames": 0,
+      "extra_pass_frames": 0,
+      "min_box_iou": 0.96600985,
+      "max_mean_shift_px": 1.57819,
+      "max_point_shift_px": 3.315924
+    }
+  ],
+  "current": [
+    {
+      "people": 1,
+      "complete_frames": 9000,
+      "id_change_frames": 0,
+      "extra_pass_frames": 0,
+      "min_box_iou": 1.0,
+      "max_mean_shift_px": 0.0,
+      "max_point_shift_px": 0.0
+    },
+    {
+      "people": 2,
+      "complete_frames": 9000,
+      "id_change_frames": 0,
+      "extra_pass_frames": 0,
+      "min_box_iou": 1.0,
+      "max_mean_shift_px": 1.5e-05,
+      "max_point_shift_px": 6.8e-05
+    }
+  ]
+}

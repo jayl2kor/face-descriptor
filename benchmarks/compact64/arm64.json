@@ -1,0 +1,232 @@
+{
+  "platform": "Android arm64-v8a, qemu-aarch64-static, 1 worker, NV12, edge 96",
+  "library_sha256": "531f9a8d7ac34a399c5f970064b1e297a035919d98cc8c73e99486f168be1368",
+  "model_sha256": "babc935607ecace7ce8060fad4179ab633cacddd446cb4fcf98793ff6ca0da60",
+  "max": {
+    "arithmetic": "FP16",
+    "closeups": [
+      {
+        "cropped": false,
+        "frames": 288,
+        "single_face_iou_50_and_all_106": 288,
+        "min_iou": 0.635037,
+        "frames_with_points_outside_image": 0
+      },
+      {
+        "cropped": true,
+        "frames": 128,
+        "single_face_iou_50_and_all_106": 128,
+        "min_iou": 0.716324,
+        "frames_with_points_outside_image": 98
+      }
+    ],
+    "identical_1_vs_2_workers": {
+      "widths": [
+        360,
+        720,
+        1080
+      ],
+      "detector_edges": [
+        96,
+        128,
+        160,
+        224,
+        320,
+        480
+      ],
+      "people": [
+        1,
+        2
+      ],
+      "frames": 36,
+      "faces": 54
+    },
+    "sdk_bytes": 839484
+  },
+  "cortex-a53": {
+    "arithmetic": "FP32",
+    "closeups": [
+      {
+        "cropped": false,
+        "frames": 288,
+        "single_face_iou_50_and_all_106": 288,
+        "min_iou": 0.635158,
+        "frames_with_points_outside_image": 0
+      },
+      {
+        "cropped": true,
+        "frames": 128,
+        "single_face_iou_50_and_all_106": 128,
+        "min_iou": 0.715937,
+        "frames_with_points_outside_image": 98
+      }
+    ],
+    "identical_1_vs_2_workers": {
+      "widths": [
+        360,
+        720,
+        1080
+      ],
+      "detector_edges": [
+        96,
+        128,
+        160,
+        224,
+        320,
+        480
+      ],
+      "people": [
+        1,
+        2
+      ],
+      "frames": 36,
+      "faces": 54
+    },
+    "sdk_bytes": 959804
+  },
+  "replay": {
+    "description": "Packaged fd_live_bench and the AAR library, 720p NV12 at a requested 30 fps. Counts only. QEMU timings excluded.",
+    "cases": [
+      {
+        "cpu": "max",
+        "backend": "NEON+FP16",
+        "input_format": "NV12",
+        "width": 720,
+        "height": 1280,
+        "expected_faces": 1,
+        "loop_frames": 4,
+        "edge": 96,
+        "first_network": [
+          64,
+          96
+        ],
+        "network": [
+          48,
+          80
+        ],
+        "landmark_model": "LITE_64",
+        "landmark_input": 64,
+        "workers": 1,
+        "hold_frames": 0,
+        "process_every_frame": true,
+        "first_complete": true,
+        "warmup": 20,
+        "slots": 600,
+        "processed": 600,
+        "skipped": 0,
+        "reduced_scan_frames": 598,
+        "extra_pass_frames": 0,
+        "predicted_frames": 0,
+        "overflow_frames": 0,
+        "all_106_frames": 600,
+        "mesh_ok": 600,
+        "sdk_bytes": 839484
+      },
+      {
+        "cpu": "max",
+        "backend": "NEON+FP16",
+        "input_format": "NV12",
+        "width": 720,
+        "height": 1280,
+        "expected_faces": 2,
+        "loop_frames": 4,
+        "edge": 96,
+        "first_network": [
+          64,
+          96
+        ],
+        "network": [
+          48,
+          80
+        ],
+        "landmark_model": "LITE_64",
+        "landmark_input": 64,
+        "workers": 1,
+        "hold_frames": 0,
+        "process_every_frame": true,
+        "first_complete": true,
+        "warmup": 20,
+        "slots": 600,
+        "processed": 600,
+        "skipped": 0,
+        "reduced_scan_frames": 598,
+        "extra_pass_frames": 0,
+        "predicted_frames": 0,
+        "overflow_frames": 0,
+        "all_106_frames": 600,
+        "mesh_ok": 1200,
+        "sdk_bytes": 839484
+      },
+      {
+        "cpu": "cortex-a53",
+        "backend": "NEON",
+        "input_format": "NV12",
+        "width": 720,
+        "height": 1280,
+        "expected_faces": 1,
+        "loop_frames": 4,
+        "edge": 96,
+        "first_network": [
+          64,
+          96
+        ],
+        "network": [
+          48,
+          80
+        ],
+        "landmark_model": "LITE_64",
+        "landmark_input": 64,
+        "workers": 1,
+        "hold_frames": 0,
+        "process_every_frame": true,
+        "first_complete": true,
+        "warmup": 20,
+        "slots": 600,
+        "processed": 600,
+        "skipped": 0,
+        "reduced_scan_frames": 598,
+        "extra_pass_frames": 0,
+        "predicted_frames": 0,
+        "overflow_frames": 0,
+        "all_106_frames": 600,
+        "mesh_ok": 600,
+        "sdk_bytes": 959804
+      },
+      {
+        "cpu": "cortex-a53",
+        "backend": "NEON",
+        "input_format": "NV12",
+        "width": 720,
+        "height": 1280,
+        "expected_faces": 2,
+        "loop_frames": 4,
+        "edge": 96,
+        "first_network": [
+          64,
+          96
+        ],
+        "network": [
+          48,
+          80
+        ],
+        "landmark_model": "LITE_64",
+        "landmark_input": 64,
+        "workers": 1,
+        "hold_frames": 0,
+        "process_every_frame": true,
+        "first_complete": true,
+        "warmup": 20,
+        "slots": 600,
+        "processed": 600,
+        "skipped": 0,
+        "reduced_scan_frames": 598,
+        "extra_pass_frames": 0,
+        "predicted_frames": 0,
+        "overflow_frames": 0,
+        "all_106_frames": 600,
+        "mesh_ok": 1200,
+        "sdk_bytes": 959804
+      }
+    ]
+  }
+}

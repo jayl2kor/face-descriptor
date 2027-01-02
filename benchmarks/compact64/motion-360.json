@@ -1,0 +1,159 @@
+{
+  "width": 360,
+  "subjects": 10,
+  "models": [
+    "a740d06ae85a70aa5e154125b029e4b46561e83173bfc69a29e691c7878b094b",
+    "babc935607ecace7ce8060fad4179ab633cacddd446cb4fcf98793ff6ca0da60"
+  ],
+  "library_sha256": [
+    "84881f6b881ebd0c5ee625b66ab191782c899cdcc665b7bfd9d95e78ac99fff0",
+    "4ab8cfb66ee0dc4b96bbae6ac9d2aca93866429c3ac20419d4b47f0160610cff"
+  ],
+  "results": {
+    "single": {
+      "frames": 640,
+      "expected": 640,
+      "common": 640,
+      "adjacent": 630,
+      "empty_frames": 0,
+      "previous": {
+        "matched": 640,
+        "complete": 640,
+        "unmatched": 1,
+        "false_on_empty": 0,
+        "full_frames": 639,
+        "extra_pass_frames": 39,
+        "motion_pct": 0.24426,
+        "motion_p95_pct": 0.57953,
+        "iris_motion_pct": 0.11811
+      },
+      "current": {
+        "matched": 640,
+        "complete": 640,
+        "unmatched": 0,
+        "false_on_empty": 0,
+        "full_frames": 640,
+        "extra_pass_frames": 51,
+        "motion_pct": 0.14411,
+        "motion_p95_pct": 0.37149,
+        "iris_motion_pct": 0.12203
+      }
+    },
+    "pair": {
+      "frames": 640,
+      "expected": 1280,
+      "common": 1280,
+      "adjacent": 1260,
+      "empty_frames": 0,
+      "previous": {
+        "matched": 1280,
+        "complete": 1280,
+        "unmatched": 28,
+        "false_on_empty": 0,
+        "full_frames": 612,
+        "extra_pass_frames": 78,
+        "motion_pct": 0.34397,
+        "motion_p95_pct": 0.78945,
+        "iris_motion_pct": 0.20604
+      },
+      "current": {
+        "matched": 1280,
+        "complete": 1280,
+        "unmatched": 0,
+        "false_on_empty": 0,
+        "full_frames": 640,
+        "extra_pass_frames": 82,
+        "motion_pct": 0.1603,
+        "motion_p95_pct": 0.40117,
+        "iris_motion_pct": 0.13595
+      }
+    },
+    "large": {
+      "frames": 640,
+      "expected": 640,
+      "common": 640,
+      "adjacent": 630,
+      "empty_frames": 0,
+      "previous": {
+        "matched": 640,
+        "complete": 640,
+        "unmatched": 25,
+        "false_on_empty": 0,
+        "full_frames": 615,
+        "extra_pass_frames": 13,
+        "motion_pct": 0.21104,
+        "motion_p95_pct": 0.50335,
+        "iris_motion_pct": 0.08417
+      },
+      "current": {
+        "matched": 640,
+        "complete": 640,
+        "unmatched": 0,
+        "false_on_empty": 0,
+        "full_frames": 640,
+        "extra_pass_frames": 33,
+        "motion_pct": 0.12947,
+        "motion_p95_pct": 0.34048,
+        "iris_motion_pct": 0.08735
+      }
+    },
+    "entry": {
+      "frames": 640,
+      "expected": 1040,
+      "common": 1029,
+      "adjacent": 1004,
+      "empty_frames": 0,
+      "previous": {
+        "matched": 1029,
+        "complete": 1029,
+        "unmatched": 9,
+        "false_on_empty": 0,
+        "full_frames": 622,
+        "extra_pass_frames": 252,
+        "motion_pct": 0.38467,
+        "motion_p95_pct": 0.90221,
+        "iris_motion_pct": 0.23151
+      },
+      "current": {
+        "matched": 1040,
+        "complete": 1040,
+        "unmatched": 0,
+        "false_on_empty": 0,
+        "full_frames": 640,
+        "extra_pass_frames": 119,
+        "motion_pct": 0.18441,
+        "motion_p95_pct": 0.45202,
+        "iris_motion_pct": 0.16416
+      }
+    },
+    "return": {
+      "frames": 640,
+      "expected": 500,
+      "common": 500,
+      "adjacent": 470,
+      "empty_frames": 140,
+      "previous": {
+        "matched": 500,
+        "complete": 500,
+        "unmatched": 6,
+        "false_on_empty": 0,
+        "full_frames": 634,
+        "extra_pass_frames": 170,
+        "motion_pct": 0.24018,
+        "motion_p95_pct": 0.58138,
+        "iris_motion_pct": 0.12023
+      },
+      "current": {
+        "matched": 500,
+        "complete": 500,
+        "unmatched": 0,
+        "false_on_empty": 0,
+        "full_frames": 640,
+        "extra_pass_frames": 184,
+        "motion_pct": 0.15257,
+        "motion_p95_pct": 0.39311,
+        "iris_motion_pct": 0.12227
+      }
+    }
+  }
+}

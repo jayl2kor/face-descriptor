@@ -1,0 +1,13 @@
+{
+  "scope": "one worker, same observed boxes, 360p/720p/1080p, 1 and 2 people, NV12 and RGBA, four frames each",
+  "comparison": "identical count, presence, and all returned 106 points across .8 and .9 libraries",
+  "models": {
+    "mesh-80.fd": 72,
+    "mesh-112.fd": 72,
+    "mesh-192-wsp.fd": 72,
+    "mesh-192.fd": 72,
+    "mesh.fd": 72
+  },
+  "complete": 360,
+  "total": 360
+}

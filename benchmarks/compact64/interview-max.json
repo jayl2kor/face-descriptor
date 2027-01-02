@@ -1,0 +1,185 @@
+{
+  "cpu": "max",
+  "workers": 1,
+  "hold_frames": 0,
+  "edge": 96,
+  "library_sha256": [
+    "d5e3cd999c89945673b559d8554126935b862398563e767b4bf88b136e899338",
+    "531f9a8d7ac34a399c5f970064b1e297a035919d98cc8c73e99486f168be1368"
+  ],
+  "model_sha256": [
+    "a740d06ae85a70aa5e154125b029e4b46561e83173bfc69a29e691c7878b094b",
+    "babc935607ecace7ce8060fad4179ab633cacddd446cb4fcf98793ff6ca0da60"
+  ],
+  "reference_sha256": "f8cde914deb5788dfeec3bc0660c23e2c3dcdcfe2852a9d1135b2726d5add7b8",
+  "results": [
+    {
+      "clip": "1",
+      "case": "portrait",
+      "width": 720,
+      "height": 1280,
+      "frames": 600,
+      "expected": 600,
+      "reference_with_106": 600,
+      "common": 600,
+      "previous": {
+        "detected": 601,
+        "with_106": 600,
+        "sdk_bytes": 1578188,
+        "matched": 600,
+        "matched_with_106": 600,
+        "shift_pct": 1.62067,
+        "shift_p95_pct": 2.5615
+      },
+      "current": {
+        "detected": 600,
+        "with_106": 600,
+        "sdk_bytes": 1518396,
+        "matched": 600,
+        "matched_with_106": 600,
+        "shift_pct": 1.10445,
+        "shift_p95_pct": 1.48719
+      }
+    },
+    {
+      "clip": "2",
+      "case": "portrait",
+      "width": 720,
+      "height": 1280,
+      "frames": 600,
+      "expected": 1200,
+      "reference_with_106": 1200,
+      "common": 1199,
+      "previous": {
+        "detected": 1248,
+        "with_106": 1199,
+        "sdk_bytes": 1578188,
+        "matched": 1200,
+        "matched_with_106": 1199,
+        "shift_pct": 1.27362,
+        "shift_p95_pct": 1.93381
+      },
+      "current": {
+        "detected": 1200,
+        "with_106": 1200,
+        "sdk_bytes": 839484,
+        "matched": 1200,
+        "matched_with_106": 1200,
+        "shift_pct": 1.15379,
+        "shift_p95_pct": 1.84868
+      }
+    },
+    {
+      "clip": "3check",
+      "case": "landscape",
+      "width": 1280,
+      "height": 720,
+      "frames": 150,
+      "expected": 150,
+      "reference_with_106": 150,
+      "common": 150,
+      "previous": {
+        "detected": 150,
+        "with_106": 150,
+        "sdk_bytes": 1598668,
+        "matched": 150,
+        "matched_with_106": 150,
+        "shift_pct": 2.36735,
+        "shift_p95_pct": 3.34039
+      },
+      "current": {
+        "detected": 150,
+        "with_106": 150,
+        "sdk_bytes": 1538876,
+        "matched": 150,
+        "matched_with_106": 150,
+        "shift_pct": 2.44594,
+        "shift_p95_pct": 3.29888
+      }
+    },
+    {
+      "clip": "4check",
+      "case": "portrait",
+      "width": 720,
+      "height": 1280,
+      "frames": 600,
+      "expected": 1200,
+      "reference_with_106": 1200,
+      "common": 961,
+      "previous": {
+        "detected": 1202,
+        "with_106": 1045,
+        "sdk_bytes": 1578188,
+        "matched": 961,
+        "matched_with_106": 961,
+        "shift_pct": 1.12745,
+        "shift_p95_pct": 1.86244
+      },
+      "current": {
+        "detected": 1200,
+        "with_106": 1200,
+        "sdk_bytes": 1518396,
+        "matched": 1200,
+        "matched_with_106": 1200,
+        "shift_pct": 1.0608,
+        "shift_p95_pct": 1.69312
+      }
+    },
+    {
+      "clip": "4check",
+      "case": "landscape",
+      "width": 1280,
+      "height": 720,
+      "frames": 600,
+      "expected": 1200,
+      "reference_with_106": 1200,
+      "common": 1200,
+      "previous": {
+        "detected": 1203,
+        "with_106": 1200,
+        "sdk_bytes": 1598668,
+        "matched": 1200,
+        "matched_with_106": 1200,
+        "shift_pct": 1.17789,
+        "shift_p95_pct": 2.36089
+      },
+      "current": {
+        "detected": 1200,
+        "with_106": 1200,
+        "sdk_bytes": 1538876,
+        "matched": 1200,
+        "matched_with_106": 1200,
+        "shift_pct": 1.34192,
+        "shift_p95_pct": 2.55272
+      }
+    },
+    {
+      "clip": "4check",
+      "case": "landscape_zoom",
+      "width": 1280,
+      "height": 720,
+      "frames": 600,
+      "expected": 1200,
+      "reference_with_106": 1200,
+      "common": 893,
+      "previous": {
+        "detected": 1306,
+        "with_106": 974,
+        "sdk_bytes": 1598668,
+        "matched": 912,
+        "matched_with_106": 893,
+        "shift_pct": 1.42228,
+        "shift_p95_pct": 3.72369
+      },
+      "current": {
+        "detected": 1200,
+        "with_106": 1200,
+        "sdk_bytes": 1538876,
+        "matched": 1200,
+        "matched_with_106": 1200,
+        "shift_pct": 1.07579,
+        "shift_p95_pct": 1.89049
+      }
+    }
+  ]
+}

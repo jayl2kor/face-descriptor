@@ -1,0 +1,166 @@
+{
+  "source_nv12_sha256": {
+    "3check": "c4f2468274f74cf1bb869ed89812c9c143cf1a637c255e123366287e207cf504",
+    "4check": "6397901d2e6ee893a4de782bcb94f16666dc4b5f2ad5fef1f2d50c1b66f77885"
+  },
+  "library_sha256": [
+    "84881f6b881ebd0c5ee625b66ab191782c899cdcc665b7bfd9d95e78ac99fff0",
+    "4ab8cfb66ee0dc4b96bbae6ac9d2aca93866429c3ac20419d4b47f0160610cff"
+  ],
+  "models": [
+    "a740d06ae85a70aa5e154125b029e4b46561e83173bfc69a29e691c7878b094b",
+    "babc935607ecace7ce8060fad4179ab633cacddd446cb4fcf98793ff6ca0da60"
+  ],
+  "results": [
+    {
+      "case": "portrait",
+      "width": 360,
+      "height": 640,
+      "people": 2,
+      "frames": 600,
+      "previous": {
+        "complete": 1039,
+        "extra": 2,
+        "full_frames": 438,
+        "reduced_scan_frames": 0,
+        "extra_pass_frames": 359,
+        "id_change_frames": 0,
+        "max_incomplete_run": 25
+      },
+      "current": {
+        "complete": 1200,
+        "extra": 0,
+        "full_frames": 600,
+        "reduced_scan_frames": 465,
+        "extra_pass_frames": 600,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      }
+    },
+    {
+      "case": "portrait",
+      "width": 720,
+      "height": 1280,
+      "people": 2,
+      "frames": 600,
+      "previous": {
+        "complete": 1044,
+        "extra": 2,
+        "full_frames": 443,
+        "reduced_scan_frames": 0,
+        "extra_pass_frames": 376,
+        "id_change_frames": 0,
+        "max_incomplete_run": 29
+      },
+      "current": {
+        "complete": 1200,
+        "extra": 0,
+        "full_frames": 600,
+        "reduced_scan_frames": 541,
+        "extra_pass_frames": 600,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      }
+    },
+    {
+      "case": "portrait",
+      "width": 1080,
+      "height": 1920,
+      "people": 2,
+      "frames": 600,
+      "previous": {
+        "complete": 1040,
+        "extra": 2,
+        "full_frames": 439,
+        "reduced_scan_frames": 0,
+        "extra_pass_frames": 381,
+        "id_change_frames": 0,
+        "max_incomplete_run": 33
+      },
+      "current": {
+        "complete": 1200,
+        "extra": 0,
+        "full_frames": 600,
+        "reduced_scan_frames": 495,
+        "extra_pass_frames": 600,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      }
+    },
+    {
+      "case": "landscape",
+      "width": 1280,
+      "height": 720,
+      "people": 1,
+      "frames": 150,
+      "previous": {
+        "complete": 150,
+        "extra": 0,
+        "full_frames": 150,
+        "reduced_scan_frames": 0,
+        "extra_pass_frames": 5,
+        "id_change_frames": 1,
+        "max_incomplete_run": 0
+      },
+      "current": {
+        "complete": 150,
+        "extra": 0,
+        "full_frames": 150,
+        "reduced_scan_frames": 144,
+        "extra_pass_frames": 8,
+        "id_change_frames": 1,
+        "max_incomplete_run": 0
+      }
+    },
+    {
+      "case": "landscape",
+      "width": 1280,
+      "height": 720,
+      "people": 2,
+      "frames": 600,
+      "previous": {
+        "complete": 1200,
+        "extra": 3,
+        "full_frames": 597,
+        "reduced_scan_frames": 0,
+        "extra_pass_frames": 600,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      },
+      "current": {
+        "complete": 1200,
+        "extra": 0,
+        "full_frames": 600,
+        "reduced_scan_frames": 533,
+        "extra_pass_frames": 600,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      }
+    },
+    {
+      "case": "landscape_zoom",
+      "width": 1280,
+      "height": 720,
+      "people": 2,
+      "frames": 600,
+      "previous": {
+        "complete": 974,
+        "extra": 114,
+        "full_frames": 297,
+        "reduced_scan_frames": 0,
+        "extra_pass_frames": 144,
+        "id_change_frames": 1,
+        "max_incomplete_run": 52
+      },
+      "current": {
+        "complete": 1200,
+        "extra": 0,
+        "full_frames": 600,
+        "reduced_scan_frames": 466,
+        "extra_pass_frames": 596,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      }
+    }
+  ]
+}

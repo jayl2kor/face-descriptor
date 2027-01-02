@@ -1,0 +1,462 @@
+{
+  "input": "720x1280 NV12",
+  "preset": 96,
+  "workers": 1,
+  "hold_frames": 0,
+  "qemu": "qemu-aarch64 version 4.2.1 (Debian 1:4.2-3ubuntu6.30)",
+  "measurement": "Executed AArch64 instructions in libfdsdk.so .text, excluding system libraries. Not cycles or latency.",
+  "previous": {
+    "library_sha256": "d5e3cd999c89945673b559d8554126935b862398563e767b4bf88b136e899338",
+    "detector_sha256": "65345452f941a58ca4ded430f9e63a650e38826b6747de3c2d6063a0f069cc33",
+    "model_sha256": "a740d06ae85a70aa5e154125b029e4b46561e83173bfc69a29e691c7878b094b",
+    "cases": [
+      {
+        "cpu": "max",
+        "people": 1,
+        "input_sha256": "76026a7ee8794102481b525a9a7204441d1b5be3cb04203f01c4f32257cdda42",
+        "frames": [
+          {
+            "frame": 0,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 2,
+            "sdk_bytes": 1578188,
+            "detector": 14659926,
+            "landmarks": 1475319,
+            "total": 16135245
+          },
+          {
+            "frame": 1,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 1,
+            "sdk_bytes": 1578188,
+            "detector": 1391420,
+            "landmarks": 1475319,
+            "total": 2866739
+          },
+          {
+            "frame": 2,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 1,
+            "sdk_bytes": 1578188,
+            "detector": 1391385,
+            "landmarks": 1475319,
+            "total": 2866704
+          },
+          {
+            "frame": 3,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 1,
+            "sdk_bytes": 1578188,
+            "detector": 1391400,
+            "landmarks": 1475319,
+            "total": 2866719
+          }
+        ]
+      },
+      {
+        "cpu": "max",
+        "people": 2,
+        "input_sha256": "7455aaf11206d6bfb7664929a432fb6cb24971b4b981722d9c8dbb5cbbdeabce",
+        "frames": [
+          {
+            "frame": 0,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 1,
+            "sdk_bytes": 1465036,
+            "detector": 1366281,
+            "landmarks": 2950515,
+            "total": 4316796
+          },
+          {
+            "frame": 1,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 1,
+            "sdk_bytes": 1465036,
+            "detector": 1378157,
+            "landmarks": 2950515,
+            "total": 4328672
+          },
+          {
+            "frame": 2,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 1,
+            "sdk_bytes": 1465036,
+            "detector": 1378115,
+            "landmarks": 2950515,
+            "total": 4328630
+          },
+          {
+            "frame": 3,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 1,
+            "sdk_bytes": 1465036,
+            "detector": 1378012,
+            "landmarks": 2950515,
+            "total": 4328527
+          }
+        ]
+      },
+      {
+        "cpu": "cortex-a53",
+        "people": 1,
+        "input_sha256": "76026a7ee8794102481b525a9a7204441d1b5be3cb04203f01c4f32257cdda42",
+        "frames": [
+          {
+            "frame": 0,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 2,
+            "sdk_bytes": 1701644,
+            "detector": 26240848,
+            "landmarks": 2753264,
+            "total": 28994112
+          },
+          {
+            "frame": 1,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 1,
+            "sdk_bytes": 1701644,
+            "detector": 2470876,
+            "landmarks": 2753264,
+            "total": 5224140
+          },
+          {
+            "frame": 2,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 1,
+            "sdk_bytes": 1701644,
+            "detector": 2470841,
+            "landmarks": 2753264,
+            "total": 5224105
+          },
+          {
+            "frame": 3,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 1,
+            "sdk_bytes": 1701644,
+            "detector": 2470856,
+            "landmarks": 2753264,
+            "total": 5224120
+          }
+        ]
+      },
+      {
+        "cpu": "cortex-a53",
+        "people": 2,
+        "input_sha256": "7455aaf11206d6bfb7664929a432fb6cb24971b4b981722d9c8dbb5cbbdeabce",
+        "frames": [
+          {
+            "frame": 0,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 1,
+            "sdk_bytes": 1588492,
+            "detector": 2445737,
+            "landmarks": 5506405,
+            "total": 7952142
+          },
+          {
+            "frame": 1,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 1,
+            "sdk_bytes": 1588492,
+            "detector": 2457613,
+            "landmarks": 5506405,
+            "total": 7964018
+          },
+          {
+            "frame": 2,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 1,
+            "sdk_bytes": 1588492,
+            "detector": 2457571,
+            "landmarks": 5506405,
+            "total": 7963976
+          },
+          {
+            "frame": 3,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 1,
+            "sdk_bytes": 1588492,
+            "detector": 2457468,
+            "landmarks": 5506405,
+            "total": 7963873
+          }
+        ]
+      }
+    ]
+  },
+  "current": {
+    "library_sha256": "531f9a8d7ac34a399c5f970064b1e297a035919d98cc8c73e99486f168be1368",
+    "detector_sha256": "65345452f941a58ca4ded430f9e63a650e38826b6747de3c2d6063a0f069cc33",
+    "model_sha256": "babc935607ecace7ce8060fad4179ab633cacddd446cb4fcf98793ff6ca0da60",
+    "cases": [
+      {
+        "cpu": "max",
+        "people": 1,
+        "input_sha256": "76026a7ee8794102481b525a9a7204441d1b5be3cb04203f01c4f32257cdda42",
+        "frames": [
+          {
+            "frame": 0,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 2,
+            "sdk_bytes": 1518396,
+            "detector": 14663468,
+            "landmarks": 893850,
+            "total": 15557318
+          },
+          {
+            "frame": 1,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 1,
+            "sdk_bytes": 1518396,
+            "detector": 1396292,
+            "landmarks": 893850,
+            "total": 2290142
+          },
+          {
+            "frame": 2,
+            "network": [
+              48,
+              80
+            ],
+            "calls": 2,
+            "sdk_bytes": 1518396,
+            "detector": 733557,
+            "landmarks": 893850,
+            "total": 1627407
+          },
+          {
+            "frame": 3,
+            "network": [
+              48,
+              80
+            ],
+            "calls": 2,
+            "sdk_bytes": 1518396,
+            "detector": 732435,
+            "landmarks": 893850,
+            "total": 1626285
+          }
+        ]
+      },
+      {
+        "cpu": "max",
+        "people": 2,
+        "input_sha256": "7455aaf11206d6bfb7664929a432fb6cb24971b4b981722d9c8dbb5cbbdeabce",
+        "frames": [
+          {
+            "frame": 0,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 1,
+            "sdk_bytes": 839484,
+            "detector": 1369481,
+            "landmarks": 1787577,
+            "total": 3157058
+          },
+          {
+            "frame": 1,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 1,
+            "sdk_bytes": 839484,
+            "detector": 1390257,
+            "landmarks": 1787577,
+            "total": 3177834
+          },
+          {
+            "frame": 2,
+            "network": [
+              48,
+              80
+            ],
+            "calls": 2,
+            "sdk_bytes": 839484,
+            "detector": 718750,
+            "landmarks": 1787577,
+            "total": 2506327
+          },
+          {
+            "frame": 3,
+            "network": [
+              48,
+              80
+            ],
+            "calls": 1,
+            "sdk_bytes": 839484,
+            "detector": 481537,
+            "landmarks": 1787577,
+            "total": 2269114
+          }
+        ]
+      },
+      {
+        "cpu": "cortex-a53",
+        "people": 1,
+        "input_sha256": "76026a7ee8794102481b525a9a7204441d1b5be3cb04203f01c4f32257cdda42",
+        "frames": [
+          {
+            "frame": 0,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 2,
+            "sdk_bytes": 1597244,
+            "detector": 26242090,
+            "landmarks": 1574545,
+            "total": 27816635
+          },
+          {
+            "frame": 1,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 1,
+            "sdk_bytes": 1597244,
+            "detector": 2475748,
+            "landmarks": 1574545,
+            "total": 4050293
+          },
+          {
+            "frame": 2,
+            "network": [
+              48,
+              80
+            ],
+            "calls": 2,
+            "sdk_bytes": 1597244,
+            "detector": 1270381,
+            "landmarks": 1574545,
+            "total": 2844926
+          },
+          {
+            "frame": 3,
+            "network": [
+              48,
+              80
+            ],
+            "calls": 2,
+            "sdk_bytes": 1597244,
+            "detector": 1269293,
+            "landmarks": 1574545,
+            "total": 2843838
+          }
+        ]
+      },
+      {
+        "cpu": "cortex-a53",
+        "people": 2,
+        "input_sha256": "7455aaf11206d6bfb7664929a432fb6cb24971b4b981722d9c8dbb5cbbdeabce",
+        "frames": [
+          {
+            "frame": 0,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 1,
+            "sdk_bytes": 959804,
+            "detector": 2446651,
+            "landmarks": 3148967,
+            "total": 5595618
+          },
+          {
+            "frame": 1,
+            "network": [
+              64,
+              96
+            ],
+            "calls": 1,
+            "sdk_bytes": 959804,
+            "detector": 2467427,
+            "landmarks": 3148967,
+            "total": 5616394
+          },
+          {
+            "frame": 2,
+            "network": [
+              48,
+              80
+            ],
+            "calls": 2,
+            "sdk_bytes": 959804,
+            "detector": 1255608,
+            "landmarks": 3148967,
+            "total": 4404575
+          },
+          {
+            "frame": 3,
+            "network": [
+              48,
+              80
+            ],
+            "calls": 1,
+            "sdk_bytes": 959804,
+            "detector": 837668,
+            "landmarks": 3148967,
+            "total": 3986635
+          }
+        ]
+      }
+    ]
+  }
+}

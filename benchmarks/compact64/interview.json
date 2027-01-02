@@ -1,0 +1,266 @@
+{
+  "source_nv12_sha256": {
+    "1": "2b38bac5aa67c092d13be78fe8ea63e7b96424ad53d0a4e51ac234a048d1655e",
+    "2": "a78872df57cce15c99535f9e94ed97b81d347016bc0bb15e4d76457d48496e12"
+  },
+  "library_sha256": [
+    "84881f6b881ebd0c5ee625b66ab191782c899cdcc665b7bfd9d95e78ac99fff0",
+    "4ab8cfb66ee0dc4b96bbae6ac9d2aca93866429c3ac20419d4b47f0160610cff"
+  ],
+  "models": [
+    "a740d06ae85a70aa5e154125b029e4b46561e83173bfc69a29e691c7878b094b",
+    "babc935607ecace7ce8060fad4179ab633cacddd446cb4fcf98793ff6ca0da60"
+  ],
+  "results": [
+    {
+      "case": "portrait",
+      "width": 360,
+      "height": 640,
+      "people": 1,
+      "frames": 600,
+      "previous": {
+        "complete": 600,
+        "extra": 1,
+        "full_frames": 599,
+        "reduced_scan_frames": 0,
+        "extra_pass_frames": 73,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      },
+      "current": {
+        "complete": 600,
+        "extra": 0,
+        "full_frames": 600,
+        "reduced_scan_frames": 569,
+        "extra_pass_frames": 515,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      }
+    },
+    {
+      "case": "portrait",
+      "width": 360,
+      "height": 640,
+      "people": 2,
+      "frames": 600,
+      "previous": {
+        "complete": 1198,
+        "extra": 48,
+        "full_frames": 550,
+        "reduced_scan_frames": 0,
+        "extra_pass_frames": 9,
+        "id_change_frames": 0,
+        "max_incomplete_run": 1
+      },
+      "current": {
+        "complete": 1200,
+        "extra": 0,
+        "full_frames": 600,
+        "reduced_scan_frames": 567,
+        "extra_pass_frames": 417,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      }
+    },
+    {
+      "case": "portrait",
+      "width": 720,
+      "height": 1280,
+      "people": 1,
+      "frames": 600,
+      "previous": {
+        "complete": 600,
+        "extra": 1,
+        "full_frames": 599,
+        "reduced_scan_frames": 0,
+        "extra_pass_frames": 74,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      },
+      "current": {
+        "complete": 600,
+        "extra": 0,
+        "full_frames": 600,
+        "reduced_scan_frames": 569,
+        "extra_pass_frames": 534,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      }
+    },
+    {
+      "case": "portrait",
+      "width": 720,
+      "height": 1280,
+      "people": 2,
+      "frames": 600,
+      "previous": {
+        "complete": 1199,
+        "extra": 48,
+        "full_frames": 551,
+        "reduced_scan_frames": 0,
+        "extra_pass_frames": 9,
+        "id_change_frames": 0,
+        "max_incomplete_run": 1
+      },
+      "current": {
+        "complete": 1200,
+        "extra": 0,
+        "full_frames": 600,
+        "reduced_scan_frames": 567,
+        "extra_pass_frames": 467,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      }
+    },
+    {
+      "case": "portrait",
+      "width": 1080,
+      "height": 1920,
+      "people": 1,
+      "frames": 600,
+      "previous": {
+        "complete": 600,
+        "extra": 1,
+        "full_frames": 599,
+        "reduced_scan_frames": 0,
+        "extra_pass_frames": 78,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      },
+      "current": {
+        "complete": 600,
+        "extra": 0,
+        "full_frames": 600,
+        "reduced_scan_frames": 569,
+        "extra_pass_frames": 542,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      }
+    },
+    {
+      "case": "portrait",
+      "width": 1080,
+      "height": 1920,
+      "people": 2,
+      "frames": 600,
+      "previous": {
+        "complete": 1198,
+        "extra": 48,
+        "full_frames": 550,
+        "reduced_scan_frames": 0,
+        "extra_pass_frames": 7,
+        "id_change_frames": 0,
+        "max_incomplete_run": 1
+      },
+      "current": {
+        "complete": 1200,
+        "extra": 0,
+        "full_frames": 600,
+        "reduced_scan_frames": 567,
+        "extra_pass_frames": 411,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      }
+    },
+    {
+      "case": "landscape",
+      "width": 1280,
+      "height": 720,
+      "people": 1,
+      "frames": 600,
+      "previous": {
+        "complete": 600,
+        "extra": 0,
+        "full_frames": 600,
+        "reduced_scan_frames": 0,
+        "extra_pass_frames": 594,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      },
+      "current": {
+        "complete": 600,
+        "extra": 0,
+        "full_frames": 600,
+        "reduced_scan_frames": 569,
+        "extra_pass_frames": 600,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      }
+    },
+    {
+      "case": "landscape",
+      "width": 1280,
+      "height": 720,
+      "people": 2,
+      "frames": 600,
+      "previous": {
+        "complete": 1200,
+        "extra": 4,
+        "full_frames": 596,
+        "reduced_scan_frames": 0,
+        "extra_pass_frames": 600,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      },
+      "current": {
+        "complete": 1200,
+        "extra": 0,
+        "full_frames": 600,
+        "reduced_scan_frames": 564,
+        "extra_pass_frames": 600,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      }
+    },
+    {
+      "case": "landscape_zoom",
+      "width": 1280,
+      "height": 720,
+      "people": 1,
+      "frames": 600,
+      "previous": {
+        "complete": 600,
+        "extra": 0,
+        "full_frames": 600,
+        "reduced_scan_frames": 0,
+        "extra_pass_frames": 74,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      },
+      "current": {
+        "complete": 600,
+        "extra": 0,
+        "full_frames": 600,
+        "reduced_scan_frames": 567,
+        "extra_pass_frames": 256,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      }
+    },
+    {
+      "case": "landscape_zoom",
+      "width": 1280,
+      "height": 720,
+      "people": 2,
+      "frames": 600,
+      "previous": {
+        "complete": 1198,
+        "extra": 0,
+        "full_frames": 598,
+        "reduced_scan_frames": 0,
+        "extra_pass_frames": 3,
+        "id_change_frames": 0,
+        "max_incomplete_run": 1
+      },
+      "current": {
+        "complete": 1200,
+        "extra": 0,
+        "full_frames": 600,
+        "reduced_scan_frames": 585,
+        "extra_pass_frames": 29,
+        "id_change_frames": 0,
+        "max_incomplete_run": 0
+      }
+    }
+  ]
+}
