@@ -47,7 +47,7 @@ int main(int argc, char** argv) {
     while (std::fread(pixels.data(), 1, pixels.size(), stdin) == pixels.size()) {
         float desired[face_rows], predicted[face_rows];
         auto* m = RGB::stem<3>(im, roi, a, a, ref.weights.data(), 0, false);
-        RGB::body(a, m, 0, nullptr, desired, ref.tail.data(), false, 48);
+        RGB::body(a, m, 0, nullptr, desired, ref.tail.data(), false, 48, false);
         if (labels) {
             // Distillation uses the original presence logit, including on
             // negative crops. Teacher iris targets only exist for detections.
@@ -63,7 +63,7 @@ int main(int argc, char** argv) {
         m = Near::stem<1>(im, roi, a, a, candidate.weights.data(), 0, false);
         constexpr int size = near_side / 4;
         const auto* embedding =
-            Near::body(a, m, 0, nullptr, predicted, candidate.tail.data(), true, size);
+            Near::body(a, m, 0, nullptr, predicted, candidate.tail.data(), true, size, false);
         if (desired[0] < 0 || predicted[0] < 0)
             continue;
         write(desired, face_rows);

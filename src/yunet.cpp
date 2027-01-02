@@ -1,6 +1,7 @@
 #include "yunet.h"
 #include "model_io.h"
 #include "pipeline.h"
+#include "scan_weights.h"
 #include "workers.h"
 
 #include "arm_features.h"
@@ -30,9 +31,16 @@ const char* YuNet::backend() {
     return use_half() ? "NEON+FP16" : backend_name;
 }
 
-bool YuNet::load(const char* path) {
+bool YuNet::load(const char* path, bool video_scan) {
     if (!path)
         return false;
+    static_assert(sizeof(scan_weights) == scan_count * sizeof(uint16_t));
+    video_scan_ = video_scan;
+    if (video_scan && !use_half()) {
+        scan_.reset(new float[scan_count]);
+        if (!ModelReader::decode_half(scan_weights, scan_.get(), scan_count))
+            return false;
+    }
     model_.reset(new float[count]);
     ModelReader model(path);
     if (model.type("FDYN0002")) {
@@ -100,6 +108,16 @@ Heads YuNet::forward(int w, int h, RemainingRows* remaining) {
 
 Heads YuNet::infer(RemainingRows& input) {
     const int w = input.window.width, h = input.window.height;
+    if (w * h == 48 * 80) {
+        assert(video_scan_);
+        auto* a = prepare(w, h);
+        input.load_scan(a + w * h);
+#ifdef FD_ARM_FP16
+        if (use_half())
+            return half_scan(scan_weights, a, w, h);
+#endif
+        return {{DetectorLayers<float>::scan(a, scan_.get(), w, h), nullptr, nullptr}};
+    }
     const size_t stride = band_size(w, h);
     if (!arena_->pair || h < 128 || w > 480 || h > 480 || 2 * stride > arena_->capacity) {
         const bool split = split_input(w, h);

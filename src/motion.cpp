@@ -135,10 +135,13 @@ CloseSearch::Hint CloseSearch::propose(const fd_image& im, const fd_face* found,
     int l = 0, r = 0, t = 0, b = 0;
     const auto f = found ? upright(im, *found) : fd_face{};
     if (found) {
-        l = int((f.x - .5f * f.width) * nx / w);
-        r = int((f.x + 1.5f * f.width) * nx / w) + 1;
-        t = int((f.y - .5f * f.height) * ny / h);
-        b = int((f.y + 1.5f * f.height) * ny / h) + 1;
+        // Spatial contrast also highlights the hair and shoulders of a
+        // stationary subject. Mask a wider area until we have motion data.
+        const float margin = reset ? .70f : .50f;
+        l = int((f.x - margin * f.width) * nx / w);
+        r = int((f.x + (1 + margin) * f.width) * nx / w) + 1;
+        t = int((f.y - margin * f.height) * ny / h);
+        b = int((f.y + (1 + margin) * f.height) * ny / h) + 1;
     }
     int changes = 0;
     for (int y = 0; y < ny; ++y) {
@@ -152,7 +155,7 @@ CloseSearch::Hint CloseSearch::propose(const fd_image& im, const fd_face* found,
                 continue;
             // Use spatial contrast on a fresh stream, temporal contrast thereafter.
             if (reset) {
-                if ((!x || std::abs(v - row[x - 1]) < 30) && (!y || std::abs(v - (row - grid)[x]) < 30))
+                if ((!x || std::abs(v - row[x - 1]) < 20) && (!y || std::abs(v - (row - grid)[x]) < 20))
                     continue;
             } else if (delta < 32)
                 continue;
@@ -210,7 +213,7 @@ CloseSearch::Hint CloseSearch::propose(const fd_image& im, const fd_face* found,
 Rect near_track(const fd_image& im, const fd_face& face) {
     const auto f = upright(im, face);
     return window(im, int(f.x + f.width / 2), int(f.y + f.height / 2),
-                  int(2.45f * std::max(f.width, f.height)));
+                  int(2.10f * std::max(f.width, f.height)));
 }
 
 } // namespace fd

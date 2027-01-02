@@ -9,7 +9,7 @@ void pose(const Roi& roi, const float* z, fd_landmark_result& out);
 namespace attention {
 // WSP keeps the original coordinate system, sampling the central face
 // without the 32-pixel context margin on each side.
-constexpr int luma_side = 128, near_side = 112, lite_side = 80;
+constexpr int luma_side = 128, near_side = 112, lite_side = 80, lite64_side = 64;
 constexpr int lite_span = 128;
 constexpr size_t face_weights = 175152, iris_weights = 119296;
 constexpr size_t features = face_weights + 2 * iris_weights;
@@ -31,6 +31,21 @@ constexpr int iris_radius_x = 7, iris_radius_y = 5;
 constexpr int iris_pixels = (2 * iris_radius_x + 1) * (2 * iris_radius_y + 1);
 constexpr size_t iris_filter = programmed_head + 4 * (near_eye + 1);
 constexpr size_t programmed_outputs = iris_filter + 2 * iris_pixels + face_rows;
+constexpr int iris_hidden = 12;
+constexpr size_t iris_mlp = (iris_pixels + 1) * iris_hidden + 2 * (iris_hidden + 1);
+constexpr size_t lite64_outputs = iris_filter + iris_mlp + face_rows;
+// Each separable block stores depthwise bias + 3x3, then pointwise
+// bias + weights + PReLU. The final projection has no depthwise filter.
+constexpr int lite64_channels = 96;
+constexpr size_t block_size(size_t in, size_t out) {
+    return 10 * in + (in + 2) * out;
+}
+constexpr size_t lite64_stem = mono_stem + 16 + 2 * block_size(16, 16) + block_size(16, 32);
+constexpr size_t lite64_body =
+    block_size(32, 32) + block_size(32, 64) + block_size(64, 64) + block_size(64, lite64_channels) +
+    5 * block_size(lite64_channels, lite64_channels) + (lite64_channels + 2) * 32 + block_size(32, 32);
+constexpr size_t lite64_features = lite64_stem + lite64_body;
+constexpr size_t lite64_workspace = 32768;
 constexpr size_t mono_outputs = unique_rows * 289 + 4 * 129 + face_rows;
 void crop_luma(const fd_image&, const Roi&, float*, int, int, int);
 int regress_pairs(const float*, const uint16_t*, float*, int, int);
@@ -40,20 +55,22 @@ void crop_luma(const fd_image&, const Roi&, uint16_t*, int, int, int);
 
 #ifdef FD_ARM_FP16
 void run_half(const fd_image&, const Roi&, fd_landmark_result&, float*, const uint16_t*, const uint16_t*,
-              Workers*, bool, bool, bool, bool);
+              Workers*, bool mono, int input_size, bool programmed);
 #endif
 
 // The face head and both eye heads use the same pointwise/depthwise kernels.
 // Only the two iris centers use local attention. No landmark is interpolated
 // from other output coordinates.
 template <class T, int crop_side = luma_side> struct Network {
-    static constexpr bool lite = crop_side == lite_side;
+    static constexpr bool lite64 = crop_side == lite64_side;
+    static constexpr bool lite = lite64 || crop_side == lite_side;
     static constexpr bool close_up = lite || crop_side == near_side;
     using V = Vector<T>;
     static constexpr int lanes = vector_width<T>;
-    static constexpr int plane = lite ? 32 * 32 * 32 : 48 * 48 * 32;
-    static constexpr int scratch = workspace_floats - plane;
-    static_assert(plane * 2 + 2 * 8192 <= workspace_floats);
+    static constexpr int plane = lite64 ? 8192 : lite ? 32 * 32 * 32 : 48 * 48 * 32;
+    static constexpr int capacity = lite64 ? lite64_workspace : workspace_floats;
+    static constexpr int scratch = capacity - plane;
+    static_assert(plane * 2 + 2 * 8192 <= capacity);
 
     static float scalar(float x) { return x; }
     static T encode(float x) {
@@ -156,6 +173,40 @@ template <class T, int crop_side = luma_side> struct Network {
             m += (I + 2) * O;
     }
 
+    // Expanding 4x4 to 12x12 by edge replication gives identical first and
+    // second stride-two windows along both axes. Project 25 distinct windows
+    // and restore the 6x6 shape before the next spatial filter.
+    template <int C> static void reduce_extended(T* data, T* tmp, const T*& m) {
+        static_assert(2 * 25 * C <= 8192);
+        constexpr int sample[5][3] = {{0, 0, 0}, {0, 1, 2}, {2, 3, 3}, {3, 3, 3}, {3, 3, 3}};
+        T* skip = tmp + 25 * C;
+        for (int y = 0; y < 5; ++y) {
+            const T* rows[] = {data + 4 * sample[y][0] * C, data + 4 * sample[y][1] * C,
+                               data + 4 * sample[y][2] * C};
+            for (int x = 0; x < 5; ++x) {
+                const int p = (y * 5 + x) * C;
+                const int a = sample[x][0] * C, b = sample[x][1] * C;
+                for (int c = 0; c < C; c += lanes) {
+                    V acc = loadv(m + c);
+                    for (int j = 0; j < (y == 4 ? 2 : 3); ++j)
+                        for (int i = 0; i < (x == 4 ? 2 : 3); ++i)
+                            acc = madd(loadv(rows[j] + sample[x][i] * C + c),
+                                       loadv(m + (1 + 3 * j + i) * C + c), acc);
+                    storev(tmp + p + c, acc);
+                    storev(skip + p + c, vmax(vmax(loadv(rows[0] + a + c), loadv(rows[0] + b + c)),
+                                              vmax(loadv(rows[1] + a + c), loadv(rows[1] + b + c))));
+                }
+            }
+        }
+        m += 10 * C;
+        pointwise<C, C, true, true>(tmp, skip, 25, m);
+        for (int y = 0; y < 6; ++y) {
+            const T* row = skip + std::max(0, y - 1) * 5 * C;
+            std::copy_n(row, C, data + y * 6 * C);
+            std::copy_n(row, 5 * C, data + (y * 6 + 1) * C);
+        }
+    }
+
     template <int channels>
     static const T* stem(const fd_image& im, const Roi& roi, T* a, T* work, const T* m, int lane,
                          bool split) {
@@ -166,8 +217,7 @@ template <class T, int crop_side = luma_side> struct Network {
         const int height = split ? (half / 2 + (lane ? 2 : 3)) : half;
         T* tmp = work + height * stride;
         constexpr int extra = 3 * (half + 2) * 16 + stride;
-        static_assert((half / 2 + 3) * stride + extra <= scratch &&
-                      half * stride + extra <= workspace_floats);
+        static_assert((half / 2 + 3) * stride + extra <= scratch && half * stride + extra <= capacity);
         for (int y = 0; y < height; ++y) {
             const int first = 2 * (y + begin), rows = first == side - 2 ? 2 : 3;
             if (y)
@@ -267,17 +317,25 @@ template <class T, int crop_side = luma_side> struct Network {
                 sync->wait();
                 return nullptr;
             }
-            constexpr int eye_size = lite_side / 4, reduced = eye_size / 2;
+            constexpr int eye_size = crop_side / 4, reduced = eye_size / 2;
             static_assert(reduced <= 12 && reduced % 2 == 0);
             residual<32>(a, data, tmp, eye_size, eye_size, 0, eye_size, m);
             reduce<32, 64>(data, data, tmp, eye_size, eye_size, 0, reduced, m);
-            // Pad only after downsampling to restore the teacher's 12x12 grid.
             band = Band{data, a + eye_size * eye_size * 32, tmp, 0, nullptr};
-            band.template extend<reduced, (12 - reduced) / 2>();
-            residual<64>(band.src, band.src, tmp, 12, 12, 0, 12, m);
-            reduce<64, 128>(band.src, band.src, tmp, 12, 12, 0, 6, m);
-            residual<128>(band.src, band.src, tmp, 6, 6, 0, 6, m);
-            band.template extend<6, 3, 128>();
+            if constexpr (lite64) {
+                // Preserve the 16x16 eye plane. Keep the spatial reductions
+                // at 8x8 and 4x4 until the last two downsampling stages.
+                static_assert(eye_size * eye_size * 32 <= plane);
+                residual<64>(data, data, tmp, 8, 8, 0, 8, m);
+                reduce<64, lite64_channels>(data, data, tmp, 8, 8, 0, 4, m);
+                residual<lite64_channels>(data, data, tmp, 4, 4, 0, 4, m);
+            } else {
+                band.template extend<reduced, (12 - reduced) / 2>();
+                residual<64>(band.src, band.src, tmp, 12, 12, 0, 12, m);
+                reduce<64, 128>(band.src, band.src, tmp, 12, 12, 0, 6, m);
+                residual<128>(band.src, band.src, tmp, 6, 6, 0, 6, m);
+                band.template extend<6, 3, 128>();
+            }
         } else {
             if (sync) {
                 const int y = lane * size / 2;
@@ -324,23 +382,30 @@ template <class T, int crop_side = luma_side> struct Network {
                 band.template stage<64, 128>(12, m);
         }
         if (lane == 0) {
+            constexpr int C = lite64 ? lite64_channels : 128;
             T* p = band.src;
-            reduce<128, 128>(p, p, tmp, 12, 12, 0, 6, m);
-            if (lite && programmed)
-                residual<128>(p, p, tmp, 6, 6, 0, 6, m);
+            if constexpr (lite64)
+                reduce_extended<C>(p, tmp, m);
             else
-                two_blocks<128>(p, tmp, 6, m);
-            reduce<128, 128>(p, p, tmp, 6, 6, 0, 3, m);
+                reduce<C, C>(p, p, tmp, 12, 12, 0, 6, m);
             if (lite && programmed)
-                residual<128>(p, p, tmp, 3, 3, 0, 3, m);
+                residual<C>(p, p, tmp, 6, 6, 0, 6, m);
             else
-                two_blocks<128>(p, tmp, 3, m);
-            shrink<128>(p, tmp, 3, m);
-            assert(size_t(m - first) == face_weights - 2096 - (lite ? lite_removed : 0) -
-                                            (programmed ? programmed_removed : 0));
+                two_blocks<C>(p, tmp, 6, m);
+            reduce<C, C>(p, p, tmp, 6, 6, 0, 3, m);
+            if (lite && programmed)
+                residual<C>(p, p, tmp, 3, 3, 0, 3, m);
+            else
+                two_blocks<C>(p, tmp, 3, m);
+            shrink<C>(p, tmp, 3, m);
+            if constexpr (lite64)
+                assert(size_t(m - first) == lite64_body);
+            else
+                assert(size_t(m - first) == face_weights - 2096 - (lite ? lite_removed : 0) -
+                                                (programmed ? programmed_removed : 0));
             if (mono) {
                 constexpr size_t full = close_up ? near_outputs : mono_outputs;
-                const size_t outputs = programmed ? programmed_outputs : full;
+                const size_t outputs = lite64 ? lite64_outputs : programmed ? programmed_outputs : full;
                 const uint16_t* map = tail + outputs - face_rows;
                 float unique[unique_rows];
                 if (lite && programmed) {
@@ -414,7 +479,7 @@ template <class T, int crop_side = luma_side> struct Network {
                     // Sample eight aligned positions per axis directly in
                     // the retained feature map, in the 192px coordinate system.
                     const float x = (i - 3.5f) * 8, y = (j - 3.5f) * 8;
-                    constexpr float factor = float(lite_side / 4) / lite_span;
+                    constexpr float factor = float(crop_side / 4) / lite_span;
                     u = (win.x + x * win.ux + y * win.vx - 96) * factor + 23.5f;
                     v = (win.y + x * win.uy + y * win.vy - 96) * factor + 23.5f;
                 } else {
@@ -502,11 +567,14 @@ template <class T, int crop_side = luma_side> struct Network {
         const int size = close_up || (mono && roi.scale >= 0.75f) ? crop_side / 4 : 48;
         Roi sample = roi;
         if constexpr (lite)
-            sample.scale *= float(lite_span) / lite_side;
+            sample.scale *= float(lite_span) / crop_side;
         auto start = [&](T* work, int lane) {
-            if (size == crop_side / 4)
-                return stem<1>(im, sample, a, work, weights, lane, pair != nullptr);
-            return stem<3>(im, roi, a, work, weights + (mono ? mono_stem : 0), lane, pair != nullptr);
+            if constexpr (!close_up) {
+                if (size != crop_side / 4)
+                    return stem<3>(im, roi, a, work, weights + (mono ? mono_stem : 0), lane,
+                                   pair != nullptr);
+            }
+            return stem<1>(im, sample, a, work, weights, lane, pair != nullptr);
         };
         if (pair) {
             PairBarrier barrier;

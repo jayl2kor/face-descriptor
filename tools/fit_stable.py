@@ -15,21 +15,25 @@ from fdsdk import Mesh, Face
 SEED_SHA256 = "c43fef9fd104d462edfb068c4c69f33c065664f3ddeec02d195b83a3b97a5080"
 
 
-def photos():
-    items = json.loads((ROOT / "tests/data/recall.json").read_text())
-    groups = json.loads((ROOT / "tests/data/groups.json").read_text())
+def training_groups(*, extra=False):
+    filename = "compact.json" if extra else "recall.json"
+    items = json.loads((ROOT / "tests/data" / filename).read_text())
     training = [g for g in items if g["split"] == "train"]
-    training.append(dict(asset="group2", boxes=np.array(groups[2]["boxes"]) * 6))
-    out = []
+    if not extra:
+        groups = json.loads((ROOT / "tests/data/groups.json").read_text())
+        training.append(dict(asset="group2", boxes=np.array(groups[2]["boxes"]) * 6))
     for g in training:
         src, _, digest = ASSETS[g["asset"]]
         path = ROOT / src
         if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
-            raise ValueError(
-                "Prepare training images with tools/assets.py group2 nasa1996 nasa2000"
-            )
-        im = cv2.imread(str(path))
-        for x, y, w, h in g["boxes"]:
+            raise ValueError(f"Run tools/assets.py {g['asset']} first")
+        yield cv2.imread(str(path)), g["boxes"]
+
+
+def photos(*, extra=False):
+    out = []
+    for im, boxes in training_groups(extra=extra):
+        for x, y, w, h in boxes:
             M = cv2.getRotationMatrix2D((x + w / 2, y + h / 2), 0, 128 / h)
             M[:, 2] += [127.5 - (x + w / 2), 127.5 - (y + h / 2)]
             out.append(
@@ -38,11 +42,15 @@ def photos():
     return out
 
 
-def make(folder, extractor, part):
+def make(folder, extractor, part, *, src=None, side=80):
     """Use consistent targets for four jittered views of each labeled scene."""
     n = 2048
-    rng = np.random.default_rng(8159 + part)
-    src = photos()
+    if side not in (64, 80):
+        raise ValueError("Expected 64px or 80px crops")
+    compact = side == 64
+    rng = np.random.default_rng((49381 if compact else 8159) + part)
+    if src is None:
+        src = photos()
     target = Face(64, 64, 128, 128, 1)
     idx = np.arange(n) % len(src)
     rng.shuffle(idx)
@@ -90,7 +98,7 @@ def make(folder, extractor, part):
             if t[0] > -1 or old[0, 0] != 0:
                 continue
             for k in range(4):
-                crop = cv2.resize(grey[64:192, 64:192], (80, 80))
+                crop = cv2.resize(grey[64:192, 64:192], (side, side))
                 if k == 1:
                     crop = cv2.flip(crop, 1)
                 if k == 2:
@@ -112,16 +120,31 @@ def make(folder, extractor, part):
         main[:] = 0.2 * main + 0.8 * old[:104]
         y[-4:] = 0.1 * y[-4:] + 0.9 * old[-2:].ravel()
         for j in range(4):
-            angle = rng.normal(0, 10) if j < 3 else rng.uniform(-38, 38)
-            scale = rng.uniform(0.84, 1.24) if j == 3 else rng.uniform(0.89, 1.14)
+            tilt = 42 if compact else 38
+            angle = (
+                rng.normal(0, 8 if compact else 10)
+                if j < 3
+                else rng.uniform(-tilt, tilt)
+            )
+            scale = (
+                rng.uniform(0.84, 1.24)
+                if j == 3
+                else rng.uniform(*((0.85, 1.15) if compact else (0.89, 1.14)))
+            )
             delta = rng.uniform(-13, 13, 2) if j == 3 else rng.uniform(-8, 8, 2)
-            mat = cv2.getRotationMatrix2D((127.5, 127.5), angle, scale * 80 / 128)
-            mat[:, 2] += delta * 80 / 128 - 88
-            crop = cv2.warpAffine(grey, mat, (80, 80), borderMode=cv2.BORDER_REPLICATE)
+            mat = cv2.getRotationMatrix2D((127.5, 127.5), angle, scale * side / 128)
+            mat[:, 2] += delta * side / 128 - (256 - side) / 2
+            crop = cv2.warpAffine(
+                grey, mat, (side, side), borderMode=cv2.BORDER_REPLICATE
+            )
             if rng.random() < 0.4:
-                crop = cv2.GaussianBlur(crop, (5, 5), rng.uniform(0.28, 1.15))
+                crop = cv2.GaussianBlur(
+                    crop,
+                    (5, 5),
+                    rng.uniform(0.24, 0.9) if compact else rng.uniform(0.28, 1.15),
+                )
             if rng.random() < 0.18:
-                dy = int(rng.integers(1, 18))
+                dy = int(rng.integers(1, 14 if compact else 18))
                 if j % 2:
                     crop[:dy] = crop[dy]
                 else:
@@ -129,7 +152,7 @@ def make(folder, extractor, part):
             if rng.random() < 0.4:
                 lum = rng.uniform(-33, 33, (3, 3)).astype("f4")
                 crop = crop.astype("f4") + cv2.resize(
-                    lum, (80, 80), interpolation=cv2.INTER_CUBIC
+                    lum, (side, side), interpolation=cv2.INTER_CUBIC
                 )
             if rng.random() < 0.5:
                 crop = crop + rng.normal(0, rng.uniform(0, 7), crop.shape).astype("f4")
@@ -143,7 +166,7 @@ def make(folder, extractor, part):
             v = y.copy()
             for a in [v[1:209], v[215:503]]:
                 pts = a.reshape(-1, 2)
-                pts[:] = (pts - 96) @ (mat[:, :2] * 128 / 80).T + 96 + delta
+                pts[:] = (pts - 96) @ (mat[:, :2] * 128 / side).T + 96 + delta
             v[209:215] *= scale
             images.append(crop)
             labels.append(v)

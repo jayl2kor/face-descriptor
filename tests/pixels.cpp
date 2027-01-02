@@ -5,6 +5,44 @@
 #include <vector>
 
 namespace {
+bool distinct_proposals() {
+    auto box = [](float y) {
+        fd_face f{};
+        f.y = y;
+        f.width = 80;
+        f.height = 120;
+        return f;
+    };
+    const auto kept = box(0), next = box(65);
+    // A local crop straddles two boxes. Both overlap it enough, but
+    // only the closer box can use it as an independent observation.
+    const auto between = box(25);
+    return fd::supports_proposal(next, between, nullptr, 0) &&
+           !fd::supports_proposal(next, between, &kept, 1) &&
+           fd::supports_proposal(next, box(55), &kept, 1) &&
+           !fd::supports_proposal(next, box(150), &kept, 1);
+}
+
+bool extended_reduction() {
+    using Net = fd::mesh::attention::Network<float, 64>;
+    constexpr int channels = fd::mesh::attention::lite64_channels;
+    std::vector<float> src(36 * channels), full(144 * channels), work(8192);
+    std::vector<float> weights(fd::mesh::attention::block_size(channels, channels));
+    unsigned seed = 141;
+    for (auto* values : {&src, &weights})
+        for (float& v : *values) {
+            seed = seed * 1664525u + 1013904223u;
+            v = float(int((seed >> 24) % 31) - 15) / 64;
+        }
+    Net::Band band{src.data(), full.data(), work.data(), 0, nullptr};
+    band.extend<4, 4, channels>();
+    const float *a = weights.data(), *b = a;
+    Net::reduce<channels, channels>(full.data(), full.data(), work.data(), 12, 12, 0, 6, a);
+    Net::reduce_extended<channels>(src.data(), work.data(), b);
+    return a == b && b == weights.data() + weights.size() &&
+           std::equal(src.begin(), src.end(), full.begin());
+}
+
 template <int N, int rows> bool regression() {
     // Dyadic coefficients and inputs give an exact independent scalar
     // reference, including the odd final row of the face head.
@@ -44,8 +82,56 @@ void reference(const fd_image& im, float u, float v, float* bgr) {
     }
 }
 
-template <int format> bool verify(int pad) {
-    constexpr int w = 134, h = 142;
+// The 80px head reads original Y directly, including when the camera
+// storage is rotated. Compare with an explicit inverse-coordinate sample.
+bool scan_reference(const fd_image& im, const fd::Transform& t) {
+    std::vector<float> image(t.width * t.height, -2.f);
+    fd::preprocess_scan(im, t, image.data());
+    auto read = [&](int x, int y) -> double {
+        if (im.format < FD_NV12) {
+            float bgr[3];
+            fd::sample_pixel(im, x, y, bgr);
+            return (29 * bgr[0] + 150 * bgr[1] + 77 * bgr[2]) / (256. * 255);
+        }
+        int u = x, v = y;
+        if (im.rotation == 90) {
+            u = y;
+            v = im.height - 1 - x;
+        }
+        if (im.rotation == 180) {
+            u = im.width - 1 - x;
+            v = im.height - 1 - y;
+        }
+        if (im.rotation == 270) {
+            u = im.width - 1 - y;
+            v = x;
+        }
+        return (im.planes[0][v * im.strides[0] + u] - 16) / 219.;
+    };
+    for (int y = 0; y < t.height; ++y)
+        for (int x = 0; x < t.width; ++x) {
+            const double observed = image[y * t.width + x];
+            const int i = x - t.left, j = y - t.top;
+            if (i < 0 || i >= t.scaled_w || j < 0 || j >= t.scaled_h) {
+                if (observed != 0.)
+                    return false;
+                continue;
+            }
+            const double u = (i + .5) * t.roi.w / t.scaled_w - .5,
+                         v = (j + .5) * t.roi.h / t.scaled_h - .5;
+            const int px = int(u) + t.roi.x, py = int(v) + t.roi.y;
+            const double dx = u - int(u), dy = v - int(v);
+            const double top = (1 - dx) * read(px, py) + dx * read(px + 1, py);
+            const double bottom = (1 - dx) * read(px, py + 1) + dx * read(px + 1, py + 1);
+            if (std::abs(observed - ((1 - dy) * top + dy * bottom)) > 2e-5)
+                return false;
+        }
+    return true;
+}
+
+template <int format>
+bool verify(int pad, int w = 134, int h = 142,
+            std::initializer_list<int> edges = {80, 96, 128, 160, 224, 320, 480}) {
     constexpr int bytes = format < FD_BGRA ? 3 : format < FD_NV12 ? 4 : 1;
     int stride = bytes * w + pad, chroma = (format == FD_I420 ? w / 2 : w) + pad;
     // Leave no trailing padding after the last active row.
@@ -60,8 +146,10 @@ template <int format> bool verify(int pad) {
     for (int rotation : {0, 90, 180, 270}) {
         im.rotation = rotation;
         const int rw = rotation % 180 ? h : w, rh = rotation % 180 ? w : h;
-        for (const int edge : {96, 128, 160, 224, 320, 480}) {
+        for (const int edge : edges) {
             const auto t = fd::Transform::make({0, 0, rw, rh}, edge, false);
+            if (edge == 80 && !scan_reference(im, t))
+                return false;
             std::vector<float> image(t.width * t.height * 3, -1.f);
             fd::preprocess(im, t, image.data());
             auto window = t;
@@ -122,12 +210,28 @@ template <int format> bool verify(int pad) {
 } // namespace
 
 int main() {
+    if (!distinct_proposals()) {
+        std::fprintf(stderr, "A local detection validated duplicate faces\n");
+        return 1;
+    }
+    if (!extended_reduction()) {
+        std::fprintf(stderr, "Compact reduction differs from its reference\n");
+        return 1;
+    }
     if (!regression<48, 5>() || !regression<128, 2>() || !regression<288, 5>() ||
         !regression<2048, 2>()) {
         std::fprintf(stderr, "Packed regression differs from the scalar result\n");
         return 1;
     }
     for (int pad : {0, 13}) {
+        for (int w : {360, 720, 1080}) {
+            const int h = w * 16 / 9;
+            if (!verify<FD_NV12>(pad, w, h, {80, 96}) || !verify<FD_NV21>(pad, w, h, {80, 96}) ||
+                !verify<FD_RGBA>(pad, w, h, {80}) || !verify<FD_BGR>(pad, w, h, {80})) {
+                std::fprintf(stderr, "Camera interpolation differs at %dpx (pad %d)\n", w, pad);
+                return 1;
+            }
+        }
         if (!verify<FD_BGR>(pad) || !verify<FD_RGB>(pad) || !verify<FD_BGRA>(pad) ||
             !verify<FD_RGBA>(pad) || !verify<FD_NV12>(pad) || !verify<FD_NV21>(pad) ||
             !verify<FD_I420>(pad)) {

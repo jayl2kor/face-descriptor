@@ -28,19 +28,23 @@ class ModelReader {
             hash_ = (hash_ ^ bytes[i]) * 16777619U;
         return true;
     }
+    static bool decode_half(const uint16_t* source, float* dst, size_t count) {
+        for (size_t j = 0; j < count; ++j) {
+            const int v = source[j], exp = (v >> 10) & 31, mant = v & 1023;
+            if (exp == 31)
+                return false;
+            const float value = std::ldexp(float(exp ? mant + 1024 : mant), exp ? exp - 25 : -24);
+            dst[j] = (v & 32768) ? -value : value;
+        }
+        return true;
+    }
     bool half(float* dst, size_t count) {
         uint16_t source[2048];
         while (count) {
             size_t n = std::min<size_t>(2048, count);
-            if (!read(source, 2 * n))
+            if (!read(source, 2 * n) || !decode_half(source, dst, n))
                 return false;
-            for (size_t j = 0; j < n; ++j) {
-                const int v = source[j], exp = (v >> 10) & 31, mant = v & 1023;
-                if (exp == 31)
-                    return false;
-                const float value = std::ldexp(float(exp ? mant + 1024 : mant), exp ? exp - 25 : -24);
-                *dst++ = (v & 32768) ? -value : value;
-            }
+            dst += n;
             count -= n;
         }
         return true;

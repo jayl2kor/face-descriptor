@@ -44,13 +44,92 @@ float affinity(const fd_face& a, const fd_face& b) {
 int spacing(const fd_image& im) {
     return im.format < FD_BGRA ? 3 : im.format < FD_NV12 ? 4 : 1;
 }
+
+// Refine the integer translation with a single least-squares step on the
+// current image. The four columns describe translation, zoom and roll.
+// Centering the columns removes a uniform change in brightness.
+struct Alignment {
+    float dx, dy, zoom = 0, roll = 0;
+    int cost;
+};
+
+void refine_alignment(const TrackPatch& patch, const uint8_t* center, ptrdiff_t stride, int step,
+                      int horizontal_step, int margin, Alignment& fit) {
+    constexpr int radius = TrackPatch::radius, samples = (2 * radius + 1) * (2 * radius + 1);
+    const int k = std::clamp(int(horizontal_step * .1f + .5f), 1, 6);
+    const float span = float(std::max(patch.sx, patch.sy) * radius);
+    float gram[4][5]{}, sums[4]{}, brightness = 0;
+    for (int j = -radius; j <= radius; ++j) {
+        for (int i = -radius; i <= radius; ++i) {
+            const int x = i * patch.sx, y = j * patch.sy;
+            const auto* p = center + x * step + y * stride;
+            const float diff = float(patch.values[j + radius][i + radius]) - p[0];
+            const float gx = float(p[k * step]) - p[-k * step],
+                        gy = float(p[k * stride]) - p[-k * stride];
+            const float u = x / span, v = y / span;
+            const float g[4] = {gx, gy, u * gx + v * gy, u * gy - v * gx};
+            brightness += diff;
+            for (int r = 0; r < 4; ++r) {
+                sums[r] += g[r];
+                for (int c = r; c < 4; ++c)
+                    gram[r][c] += g[r] * g[c];
+                gram[r][4] += g[r] * diff;
+            }
+        }
+    }
+    // Regularization keeps the symmetric system positive definite even
+    // along a flat edge. Only its upper triangle and RHS are needed.
+    const float ridge = .025f * (gram[0][0] + gram[1][1]) + 100.f;
+    for (int r = 0; r < 4; ++r) {
+        for (int c = r; c < 4; ++c)
+            gram[r][c] -= sums[r] * sums[c] / samples;
+        gram[r][4] -= sums[r] * brightness / samples;
+        gram[r][r] += ridge;
+    }
+    for (int r = 0; r < 4; ++r) {
+        const float inv = 1.f / gram[r][r];
+        for (int i = r + 1; i < 4; ++i) {
+            const float factor = gram[r][i] * inv;
+            for (int c = i; c <= 4; ++c)
+                gram[i][c] -= factor * gram[r][c];
+        }
+    }
+    float delta[4]{};
+    for (int r = 3; r >= 0; --r) {
+        float rhs = gram[r][4];
+        for (int i = r + 1; i < 4; ++i)
+            rhs -= gram[r][i] * delta[i];
+        delta[r] = rhs / gram[r][r];
+    }
+    const float dx = std::clamp(delta[0] * (2 * k), -3.f, 3.f),
+                dy = std::clamp(delta[1] * (2 * k), -3.f, 3.f);
+    const float zoom = std::clamp(delta[2] * (2 * k) / span, -.04f, .04f);
+    const float roll = std::clamp(delta[3] * (2 * k) / span, -.07f, .07f);
+    // The integer search leaves one step of safe space on all four sides.
+    if (!(std::max(std::abs(dx), std::abs(dy)) + span * (std::abs(zoom) + std::abs(roll)) <= margin))
+        return;
+    int cost = 0;
+    for (int j = -radius; j <= radius; ++j)
+        for (int i = -radius; i <= radius; ++i) {
+            const int x = i * patch.sx, y = j * patch.sy;
+            const int u = x + int(std::round(dx + x * zoom - y * roll)),
+                      v = y + int(std::round(dy + y * zoom + x * roll));
+            cost += std::abs(int(patch.values[j + radius][i + radius]) - center[u * step + v * stride]);
+        }
+    if (cost <= fit.cost)
+        fit = {fit.dx + dx, fit.dy + dy, zoom, roll, cost};
+}
 } // namespace
 
 void TrackPatch::capture(const fd_image& im, const fd_face& f) {
-    x = int(f.x + .5f * f.width);
-    y = int(f.y + .5f * f.height);
-    sx = int(.105f * f.width);
-    sy = int(.101f * f.height);
+    // The grid follows the upright face. Round to pixels in that orientation
+    // before reversing an axis, so integer centers pick the same pixel.
+    const float cx = f.x + .5f * f.width, cy = f.y + .5f * f.height;
+    const bool sideways = im.rotation % 180 != 0;
+    x = im.rotation >= 180 ? im.width - 1 - int(im.width - cx) : int(cx);
+    y = im.rotation == 90 || im.rotation == 180 ? im.height - 1 - int(im.height - cy) : int(cy);
+    sx = int((sideways ? .101f : .105f) * f.width);
+    sy = int((sideways ? .105f : .101f) * f.height);
     if (!sx || !sy || x < radius * sx || y < radius * sy || x + radius * sx >= im.width ||
         y + radius * sy >= im.height) {
         sx = 0;
@@ -59,26 +138,35 @@ void TrackPatch::capture(const fd_image& im, const fd_face& f) {
     const auto stride = ptrdiff_t(im.strides[0]);
     const int step = spacing(im);
     const auto* base = im.planes[0] + y * stride + x * step + (step > 1);
+    int low = 255, high = 0;
     for (int j = -radius; j <= radius; ++j) {
         const auto* row = base + j * sy * stride;
-        for (int i = -radius; i <= radius; ++i)
-            values[j + radius][i + radius] = row[i * sx * step];
+        for (int i = -radius; i <= radius; ++i) {
+            const int value = row[i * sx * step];
+            low = std::min(low, value);
+            high = std::max(high, value);
+            values[j + radius][i + radius] = static_cast<uint8_t>(value);
+        }
     }
+    // A uniform patch cannot establish displacement, even on an exact match.
+    if (high - low < 12)
+        sx = 0;
 }
 
-void TrackPatch::align(const fd_image& im, const fd_face& old, fd_face& f) const {
+float TrackPatch::align(const fd_image& im, const fd_face& old, fd_face& f) const {
     const float ox = old.x + .5f * old.width, oy = old.y + .5f * old.height;
     const float cx = f.x + .5f * f.width, cy = f.y + .5f * f.height;
     const int step = spacing(im);
     const ptrdiff_t stride = im.strides[0];
     // Start at most 12 pixels away, then halve the step down to one pixel.
-    const int scale = std::clamp(sx / 3, 1, 12);
+    const int horizontal_step = im.rotation % 180 ? sy : sx;
+    const int scale = std::clamp(horizontal_step / 3, 4, 12);
     const int px = x + int(std::round(cx - ox)), py = y + int(std::round(cy - oy));
     // The geometric series of search steps is less than twice the
     // initial step. Check all offsets before dereferencing image rows.
     const int rx = radius * sx + scale * 3, ry = radius * sy + scale * 3;
     if (!sx || px < rx || py < ry || px + rx >= im.width || py + ry >= im.height)
-        return;
+        return 0;
     constexpr int samples = (2 * radius + 1) * (2 * radius + 1);
     int best = 1000 * samples, bx = px, by = py;
     auto match = [&](int u, int v) {
@@ -96,24 +184,46 @@ void TrackPatch::align(const fd_image& im, const fd_face& old, fd_face& f) const
         }
     };
     match(px, py);
+    // A change of detector grid can shift the measured center even
+    // when the face barely moves. Test both seeds on the current image.
+    if (best && x >= rx && y >= ry && x + rx < im.width && y + ry < im.height)
+        match(x, y);
+    // Keep tie breaking in the same order on all four sensor orientations.
     for (int s = scale; s && best > 0; s /= 2) {
         int u = bx, v = by;
         for (int j = -s; j <= s; j += s)
-            for (int i = -s; i <= s; i += s)
-                if (i || j)
+            for (int i = -s; i <= s; i += s) {
+                if (!i && !j)
+                    continue;
+                if (im.rotation == 90)
+                    match(u + j, v - i);
+                else if (im.rotation == 180)
+                    match(u - i, v - j);
+                else if (im.rotation == 270)
+                    match(u - j, v + i);
+                else
                     match(u + i, v + j);
+            }
     }
-    // Fade out the correction for rotation, expression or lighting changes.
-    const float a = std::clamp(1.07f - best * (1.f / (18 * samples)), 0.f, .995f);
-    const float dx = float(bx - x), dy = float(by - y);
-    f.x += a * (old.x + dx - f.x);
-    f.y += a * (old.y + dy - f.y);
-    f.width += a * (old.width - f.width);
-    f.height += a * (old.height - f.height);
+    Alignment fit{float(bx - x), float(by - y), 0, 0, best};
+    if (best && best < 40 * samples) {
+        const auto* center = im.planes[0] + by * stride + bx * step + (step > 1);
+        refine_alignment(*this, center, stride, step, horizontal_step, scale, fit);
+    }
+    // Exact translations should not accumulate scale bias from the lower-resolution detector.
+    const float a = !best ? 1.f : std::clamp(1.07f - fit.cost * (1.f / (48 * samples)), 0.f, .995f);
+    const float s = 1 + fit.zoom;
+    const float tx = ox + fit.dx, ty = oy + fit.dy;
+    f.x += a * (tx - old.width * .5f * s - f.x);
+    f.y += a * (ty - old.height * .5f * s - f.y);
+    f.width += a * (s * old.width - f.width);
+    f.height += a * (s * old.height - f.height);
     for (int i = 0; i < 10; i += 2) {
-        f.points[i] += a * (old.points[i] + dx - f.points[i]);
-        f.points[i + 1] += a * (old.points[i + 1] + dy - f.points[i + 1]);
+        const float x0 = old.points[i] - ox, y0 = old.points[i + 1] - oy;
+        f.points[i] += a * (tx + s * x0 - fit.roll * y0 - f.points[i]);
+        f.points[i + 1] += a * (ty + s * y0 + fit.roll * x0 - f.points[i + 1]);
     }
+    return a;
 }
 
 void Tracker::update(const fd_image& im, fd_face* found, int n, const fd_options& opt, int64_t ts,
@@ -148,7 +258,7 @@ void Tracker::update(const fd_image& im, fd_face* found, int n, const fd_options
             track.vx = 0.45f * old.vx + 0.55f * dx / dt;
             track.vy = 0.45f * old.vy + 0.55f * dy / dt;
             // Smooth only small residuals so that a fast-moving mask does not lag.
-            if (opt.input_long == 96 && match < 2 && best > .46f && !old.missed && dt < .1f) {
+            if (opt.input_long == 96 && match < 2 && best > .35f && !old.missed && dt < .1f) {
                 patches[match].align(im, old.face, d);
             } else if (best > 0.65f) {
                 move(d, old.vx * dt - dx, old.vy * dt - dy, 0.3f);

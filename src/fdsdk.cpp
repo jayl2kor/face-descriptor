@@ -43,6 +43,12 @@ void fd::RemainingRows::load(float* dst) {
     elapsed_ms = elapsed(tick);
 }
 
+void fd::RemainingRows::load_scan(float* dst) {
+    const auto tick = Clock::now();
+    preprocess_scan(image, window, dst);
+    elapsed_ms = elapsed(tick);
+}
+
 struct fd_engine {
     fd_options options{};
     YuNet net;
@@ -52,6 +58,8 @@ struct fd_engine {
     std::unique_ptr<MotionGrid> motion;
     uint64_t index = 0;
     int cursor = 0;
+    int full_scans = 2;
+    uint64_t last_ids[2]{};
     std::array<fd_face, candidate_cap> candidates;
     int used = 0;
 
@@ -63,6 +71,8 @@ struct fd_engine {
         for (int l = 0; l < 3; ++l) {
             const int stride = 8 << l, cols = t.width / stride;
             const float* p = heads.level[l];
+            if (!p)
+                break;
             for (int i = 0; i < cols * (t.height / stride); ++i, p += 16) {
                 if (p[1] < min_logit || p[0] < min_logit)
                     continue;
@@ -173,6 +183,201 @@ struct fd_engine {
         return keep;
     }
 
+    // Require two observations of the same people before switching. The
+    // 32px local verifier has a lower score range than the full detectors.
+    bool strong_tracks(int longest) const {
+        if (tracker.count < 1 || tracker.count > 2)
+            return false;
+        for (int i = 0; i < tracker.count; ++i) {
+            const auto& f = tracker.active[i].face;
+            // Once both people are tracked the second, more distant face
+            // can also be checked in a small, face-centered crop.
+            const float minimum = tracker.count == 2 ? 2.5f : 4.f;
+            const float threshold = full_scans ? .65f : (f.source == FD_MOTION ? .33f : .50f);
+            if (f.source == FD_PREDICTED || f.score < threshold ||
+                std::min(f.width, f.height) * 80 < longest * minimum)
+                return false;
+        }
+        return true;
+    }
+
+    // The 32px crops put the upper edge about 5% too high on calibration
+    // faces. Recenter along the upright axis and limit shrinkage on repeated
+    // crops. Never expand past the previous height or the image boundary.
+    static bool correct_local_box(const fd_image& im, const fd_face& old, fd_face& f) {
+        const bool sideways = im.rotation % 180 != 0;
+        float& top = sideways ? f.x : f.y;
+        float& size = sideways ? f.width : f.height;
+        const float previous = sideways ? old.width : old.height;
+        const int extent = sideways ? im.width : im.height;
+        const float grow = std::clamp(previous - size, 0.f, .10f * size);
+        const float shift = .05f * size;
+        top += im.rotation >= 180 ? -(shift + grow) : shift;
+        size += grow;
+        if (top < 0) {
+            size += top;
+            top = 0;
+        }
+        size = std::min(size, extent - top);
+        return size > 0;
+    }
+
+    // A second look at a small region can resolve a distant face even if
+    // its features fell between the full-frame samples. Only return a face
+    // verified on this image, never a prediction from a previous frame.
+    template <class Pass>
+    bool verify_track(const fd_image& im, int i, int cell, Pass& pass, fd_face& f) {
+        const auto& old = tracker.active[i].face;
+        if (cell >= 0) {
+            f = candidates[cell];
+            if (iou(f, old) >= .70f)
+                return true;
+            const float dx = (f.x + .5f * f.width) - (old.x + .5f * old.width);
+            const float dy = (f.y + .5f * f.height) - (old.y + .5f * old.height);
+            if (std::abs(dx) <= .31f * old.width && std::abs(dy) <= .31f * old.height &&
+                tracker.patches[i].align(im, old, f) >= .97f)
+                return true;
+        }
+        const int start = used;
+        pass(near_track(im, old), 32, FD_MOTION);
+        float best = 0;
+        for (int j = start; j < used; ++j) {
+            const auto& candidate = candidates[j];
+            const float overlap = iou(candidate, old);
+            const float quality = candidate.score + .87f * overlap;
+            if (overlap >= .35f && quality > best) {
+                best = quality;
+                f = candidate;
+            }
+        }
+        return best > 0 && correct_local_box(im, old, f) &&
+               (iou(f, old) >= .56f || tracker.patches[i].align(im, old, f) >= .90f);
+    }
+
+    // The smaller detector can only confirm existing tracks. Recheck a
+    // new region immediately on motion or high confidence. Static texture
+    // can also score as a face, so retry persistent proposals every 20 frames.
+    template <class Pass>
+    bool confirmed(const fd_image& im, const Snapshot& current, Pass& pass, fd_face& proposal) {
+        if (tracker.count < 1 || tracker.count > 2)
+            return false;
+        int best[2] = {-1, -1};
+        float fit[2]{};
+        for (int j = 0; j < used; ++j) {
+            const auto& f = candidates[j];
+            int k = 0;
+            float overlap = 0;
+            for (int i = 0; i < tracker.count; ++i) {
+                float s = iou(f, tracker.active[i].face);
+                if (s > overlap) {
+                    k = i;
+                    overlap = s;
+                }
+            }
+            if (overlap < .15f) {
+                if (f.score >= options.score && f.score > proposal.score &&
+                    (index % 20 == 0 || f.score >= .93f || current.motion_in(prev, f)))
+                    proposal = f;
+                continue;
+            }
+            if (f.score < .50f)
+                continue;
+            float priority = overlap + .34f * f.score;
+            if (priority > fit[k]) {
+                fit[k] = priority;
+                best[k] = j;
+            }
+        }
+        if (proposal.score > 0)
+            return false;
+        fd_face selected[2];
+        for (int i = 0; i < tracker.count; ++i)
+            if (!verify_track(im, i, best[i], pass, selected[i]))
+                return false;
+        if (tracker.count > 1 && iou(selected[0], selected[1]) >= options.nms_iou)
+            return false;
+        used = tracker.count;
+        std::copy_n(selected, used, candidates.begin());
+        return true;
+    }
+
+    // Use the local detector only as a verifier. It must not independently
+    // create a new track or overwrite the original candidate geometry.
+    template <class Pass>
+    bool verify_region(const fd_image& im, const fd_face& face, Pass& pass, int kept = 0) {
+        const int first = used;
+        pass(near_track(im, face), 32, FD_MOTION);
+        const bool verified =
+            std::any_of(candidates.begin() + first, candidates.begin() + used, [&](const fd_face& peer) {
+                return supports_proposal(face, peer, candidates.data(), kept);
+            });
+        used = first;
+        return verified;
+    }
+
+    // A weak third box can come from texture between two faces or from a
+    // duplicate in another crop. Keep the two tracked people even when a
+    // temporary score change puts one of them behind the new proposal.
+    template <class Pass> int verify_extras(const fd_image& im, int count, Pass& pass) {
+        int dst = 0, checks = 0;
+        used = count;
+        for (int i = 0; i < count; ++i) {
+            const auto& f = candidates[i];
+            if (checks < 2 && f.score >= options.score && f.score < .82f) {
+                const bool extra = tracker.count == 2 ? iou(f, tracker.active[0].face) <= .50f &&
+                                                            iou(f, tracker.active[1].face) <= .50f
+                                                      : i >= 2;
+                if (extra) {
+                    ++checks;
+                    if (!verify_region(im, f, pass, dst))
+                        continue;
+                }
+            }
+            candidates[dst++] = f;
+        }
+        return dst;
+    }
+
+    // Look outside the primary face for a second person. A motion crop can
+    // cut through the first face or mistake a moving hand for a weak face.
+    template <class Pass>
+    void scan_motion(const fd_image& im, Rect region, const fd_face* primary, bool reduced,
+                     bool first_frame, Pass& pass) {
+        const int first = used;
+        const bool tight = region.w < .40f * std::min(im.width, im.height);
+        pass(region, first_frame && tight ? 128 : 96, FD_MOTION);
+        if (!primary)
+            return;
+        const int end = used;
+        int keep = first;
+        fd_face strongest{};
+        for (int i = first; i < end; ++i) {
+            const auto& f = candidates[i];
+            const float overlap = iou(f, *primary);
+            if (reduced) {
+                const auto& old = tracker.active[0].face;
+                const float dx = 2 * (f.x - old.x) + f.width - old.width;
+                const float dy = 2 * (f.y - old.y) + f.height - old.height;
+                if ((std::abs(dx) < 1.05f * old.width && std::abs(dy) < 1.05f * old.height) ||
+                    overlap >= .25f || contained(f, *primary))
+                    continue;
+            }
+            if (overlap < .25f && f.score > strongest.score)
+                strongest = f;
+            candidates[keep++] = f;
+        }
+        used = keep;
+        // Neighboring cells often report the same face. Check the strongest
+        // proposal only once, retaining its original full crop geometry.
+        if (strongest.score >= options.score && strongest.score < .74f &&
+            !verify_region(im, strongest, pass)) {
+            auto remaining = std::remove_if(
+                candidates.begin() + first, candidates.begin() + keep,
+                [&](const fd_face& peer) { return iou(strongest, peer) >= options.nms_iou; });
+            used = int(remaining - candidates.begin());
+        }
+    }
+
     void run(const fd_image& im, int64_t ts, fd_result& out) {
         const auto start = Clock::now();
         const bool video = ts >= 0, swap = im.rotation % 180 != 0;
@@ -201,7 +406,9 @@ struct fd_engine {
             times.inference_ms += elapsed(tick) - input.elapsed_ms;
             times.preprocess_ms += input.elapsed_ms;
             tick = Clock::now();
-            decode(im, t, heads, source, threshold, out);
+            // A 32px crop only verifies an existing proposal by overlap.
+            // Its weaker scores can never create a new track on their own.
+            decode(im, t, heads, source, edge == 32 ? .32f : threshold, out);
             times.decode_ms += elapsed(tick);
             if (!times.calls) {
                 times.model_width = t.width;
@@ -220,17 +427,32 @@ struct fd_engine {
             }
         }
         const bool crowd = small >= 4;
-        pass({0, 0, w, h}, crowd ? 480 : options.input_long, FD_GLOBAL);
-        // Give the full frame its normal detector pass on every call. For the
-        // close-up preset, spend extra work only on an empty scan, a missing
-        // track or evidence for an additional person outside the primary box.
+        const int longest = std::max(w, h), shortest = std::min(w, h);
+        const bool adaptive = video && options.input_long == 96 && !options.square && !crowd &&
+                              shortest * 2 >= longest && shortest * 5 <= longest * 3;
+        bool reduced = adaptive && !full_scans && dt < .1f;
+        fd_face proposal{};
+        if (reduced) {
+            pass({0, 0, w, h}, 80, FD_GLOBAL);
+            // Reacquire on the same image if any track is unresolved.
+            if (!confirmed(im, current, pass, proposal)) {
+                used = 0;
+                full_scans = 2;
+                reduced = false;
+            }
+        }
+        if (!used)
+            pass({0, 0, w, h}, crowd ? 480 : options.input_long, FD_GLOBAL);
+        // Every call scans the entire current image. The close-up preset
+        // can spend extra work on an empty scan, a missing track or a new face.
         if (!crowd && options.input_long == 96) {
             const auto end = candidates.begin() + used;
             const auto primary = std::max_element(
                 candidates.begin(), end, [](const auto& a, const auto& b) { return a.score < b.score; });
-            const bool multiple = used > 1 && std::any_of(candidates.begin(), end, [&](const auto& f) {
-                                      return f.score >= options.score && iou(f, *primary) < .25f;
-                                  });
+            const bool multiple = (reduced && used == 2) ||
+                                  (used > 1 && std::any_of(candidates.begin(), end, [&](const auto& f) {
+                                       return f.score >= options.score && iou(f, *primary) < .25f;
+                                   }));
             Rect region{};
             CloseSearch::Hint hint = CloseSearch::none;
             if (multiple || (used && options.max_faces == 1)) {
@@ -246,10 +468,18 @@ struct fd_engine {
             bool lost = false;
             for (int i = 0; video && i < tracker.count; ++i) {
                 const auto& old = tracker.active[i];
-                if (old.missed || std::any_of(candidates.begin(), candidates.begin() + used,
-                                              [&](const fd_face& f) { return iou(old.face, f) > .2f; }))
+                if (old.missed)
                     continue;
-                if (crops == 2 || std::max(old.face.width, old.face.height) >= .41f * std::min(w, h)) {
+                const bool small_enough = std::max(old.face.width, old.face.height) < .41f * shortest;
+                // Small faces in profile can give a weak, displaced box on
+                // the full scan even though the tracker still matches it.
+                const bool recheck = adaptive && !reduced && tracker.count == 2 && small_enough &&
+                                     std::min(old.face.width, old.face.height) * 80 < 11 * longest;
+                if (std::any_of(candidates.begin(), candidates.begin() + used, [&](const fd_face& f) {
+                        return (!recheck || f.score >= .70f) && iou(old.face, f) > .2f;
+                    }))
+                    continue;
+                if (crops == 2 || !small_enough) {
                     lost = true;
                     break;
                 }
@@ -257,13 +487,40 @@ struct fd_engine {
                 ++crops;
             }
             if (!crops && !lost && hint == CloseSearch::local) {
-                pass(region, 96, FD_MOTION);
+                // Center the motion crop on the new proposal only when both
+                // searches agree on the region. YuNet still has to detect it.
+                if (proposal.score > 0 && tracker.count == 1 && primary != end &&
+                    iou(*primary, proposal) < .15f) {
+                    const Rect zoom = near_track(im, proposal);
+                    const int dx = zoom.x + zoom.w / 2 - (region.x + region.w / 2);
+                    const int dy = zoom.y + zoom.h / 2 - (region.y + region.h / 2);
+                    if (2 * std::abs(dx) < region.w && 2 * std::abs(dy) < region.h)
+                        region = zoom;
+                }
+                scan_motion(im, region, primary != end ? &*primary : nullptr, reduced,
+                            adaptive && !index, pass);
             }
             const bool ambiguous = !crops && hint == CloseSearch::broad && primary != end &&
                                    (swap ? primary->height : primary->width) < .55f * std::min(w, h);
             if (lost || !used || ambiguous) {
                 const bool quiet = hint == CloseSearch::none && !lost;
+                const bool discover =
+                    adaptive && !tracker.count && !used && !quiet && options.max_faces > 1;
                 pass({0, 0, w, h}, quiet ? 224 : 320, FD_REFINED);
+                // If the first scan was empty there was no primary face to
+                // mask. Use the refined box to isolate a small second person.
+                if (discover && used) {
+                    const auto last = candidates.begin() + used;
+                    const auto main =
+                        std::max_element(candidates.begin(), last,
+                                         [](const auto& a, const auto& b) { return a.score < b.score; });
+                    if (std::none_of(candidates.begin(), last,
+                                     [&](const auto& f) { return iou(f, *main) < .25f; })) {
+                        search.clear();
+                        if (search.propose(im, &*main, region) == CloseSearch::local)
+                            scan_motion(im, region, &*main, false, !index, pass);
+                    }
+                }
             }
         }
         if (!crowd && video && interval && options.input_long < 640) {
@@ -334,11 +591,29 @@ struct fd_engine {
         }
         times.candidates = used;
         auto tick = Clock::now();
-        const int found = suppress(out);
+        int found = suppress(out);
         times.nms_ms = elapsed(tick);
+        if (adaptive && found > 2 && found <= 4)
+            found = verify_extras(im, found, pass);
         tick = Clock::now();
         if (video) {
             tracker.update(im, candidates.data(), found, options, ts, dt, out);
+            if (adaptive) {
+                // Track order can change when scores cross. Require the same
+                // set of IDs on two consecutive frames before reducing again.
+                uint64_t a = tracker.count ? tracker.active[0].face.id : 0;
+                uint64_t b = tracker.count == 2 ? tracker.active[1].face.id : 0;
+                if (a > b)
+                    std::swap(a, b);
+                if (a != last_ids[0] || b != last_ids[1] || dt >= .1f)
+                    full_scans = std::max(2, full_scans);
+                last_ids[0] = a;
+                last_ids[1] = b;
+                if (strong_tracks(longest))
+                    full_scans = std::max(0, full_scans - 1);
+                else
+                    full_scans = std::max(2, full_scans);
+            }
             prev = current;
             ++index;
             times.track_ms = elapsed(tick);
@@ -400,7 +675,7 @@ int fd_create(const char* path, const fd_options* options, fd_engine** out) {
         return FD_INVALID;
     try {
         std::unique_ptr<fd_engine> engine(new fd_engine);
-        if (!engine->net.load(path))
+        if (!engine->net.load(path, options->input_long == 96 && !options->square))
             return FD_MODEL_ERROR;
         engine->options = *options;
         if (options->motion_regions)
@@ -428,6 +703,8 @@ void fd_reset(fd_engine* e) {
     e->search.clear();
     e->index = 0;
     e->cursor = 0;
+    e->full_scans = 2;
+    e->last_ids[0] = e->last_ids[1] = 0;
     e->prev = {};
 }
 }

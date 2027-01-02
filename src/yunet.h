@@ -35,14 +35,18 @@ struct Heads {
     const float* level[3];
 };
 
+constexpr size_t scan_count = 9296;
+
 class YuNet {
   public:
-    bool load(const char* filename);
+    bool load(const char* filename, bool video_scan = false);
     static bool split_input(int w, int h) { return w * h > 320 * 320; }
     float* prepare(int width, int height, bool split = false);
     Heads forward(int width, int height, RemainingRows* remaining = nullptr);
     size_t bytes() const {
-        return count * (sizeof(float) + (half_ ? sizeof(uint16_t) : 0)) +
+        return (scan_ ? scan_count * sizeof(float) : 0) +
+               (video_scan_ ? scan_count * sizeof(uint16_t) : 0) +
+               count * (sizeof(float) + (half_ ? sizeof(uint16_t) : 0)) +
                (arena_.use_count() == 1 ? arena_->bytes() : 0);
     }
     std::shared_ptr<Arena> share(int edge, size_t minimum, bool paired);
@@ -51,6 +55,8 @@ class YuNet {
 
   private:
     static constexpr size_t count = 53104;
+    bool video_scan_ = false;
+    std::unique_ptr<float[]> scan_;
     std::unique_ptr<float[]> model_;
     std::unique_ptr<uint16_t[]> half_;
     std::shared_ptr<Arena> arena_ = std::make_shared<Arena>();

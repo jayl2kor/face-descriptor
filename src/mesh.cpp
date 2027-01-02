@@ -374,15 +374,48 @@ void pose(const Roi& roi, const float* z, fd_landmark_result& out) {
     out.pose_valid = 1;
 }
 
-// Recenter each Lite iris on dark detail lost when downsampling to 80px.
+// The compact model uses twelve shared ReLU features on a 15x11 eye grid.
+// Fold contrast normalization into the first layer after accumulation.
+static void iris_residual(const uint8_t* values, int total, const float* weights, float* iris, float ux,
+                          float uy) {
+    constexpr int n = attention::iris_pixels, hidden = attention::iris_hidden;
+    const float mean = float(total) / n;
+    float z[hidden]{}, energy = 0;
+    for (int i = 0; i < n; ++i) {
+        const float sample = values[i] - mean;
+        energy += sample * sample;
+        for (int k = 0; k < hidden; ++k)
+            z[k] += sample * weights[i * hidden + k];
+    }
+    const float contrast = std::sqrt(energy / n);
+    const float gain = 1.f / (contrast + 9.f);
+    const float* bias = weights + n * hidden;
+    const float* head = bias + hidden;
+    float dx = head[2 * hidden], dy = head[2 * hidden + 1];
+    for (int k = 0; k < hidden; ++k) {
+        const float feature = std::max(0.f, z[k] * gain + bias[k]);
+        dx += feature * head[2 * k];
+        dy += feature * head[2 * k + 1];
+    }
+    // Suppress offsets on nearly uniform patches. A grid interval is
+    // 4% of the eye width, with at most two intervals in either direction.
+    const float confidence = std::min(1.f, contrast * .125f);
+    const float u = std::clamp(dx, -2.f, 2.f) * confidence;
+    const float v = std::clamp(dy, -2.f, 2.f) * confidence;
+    iris[0] += u * ux - v * uy;
+    iris[1] += u * uy + v * ux;
+}
+
+// Recenter each Lite iris on details lost during downsampling.
 // The small sampling grid follows the eye corners in the original image.
-template <bool learned>
+template <bool learned, bool compact = false>
 static void refine_irises(const fd_image& im, float* points, [[maybe_unused]] const uint16_t* filter) {
     constexpr int rx = learned ? attention::iris_radius_x : 4, ry = attention::iris_radius_y;
     constexpr int n = (2 * rx + 1) * (2 * ry + 1);
-    [[maybe_unused]] float weights[2 * n];
+    constexpr int size = compact ? attention::iris_mlp : 2 * n;
+    [[maybe_unused]] float weights[size];
     if constexpr (learned)
-        widen(filter, weights, 2 * n);
+        widen(filter, weights, size);
     const int step = im.format < FD_BGRA ? 3 : im.format < FD_NV12 ? 4 : 1;
     for (int eye = 0; eye < 2; ++eye) {
         const float* lid = points + 2 * (45 + 8 * eye);
@@ -403,7 +436,10 @@ static void refine_irises(const fd_image& im, float* points, [[maybe_unused]] co
                 total += values[k++];
             }
         }
-        if constexpr (learned) {
+        if constexpr (compact) {
+            iris_residual(values, total, weights, iris, ux, uy);
+            continue;
+        } else if constexpr (learned) {
             // A shared pair of linear filters predicts offsets in eye-width
             // units. Center and damp the contrast before applying either axis.
             const float level = float(total) / n + 8.f;
@@ -453,8 +489,10 @@ struct fd_mesh {
     std::unique_ptr<uint16_t[]> half;
     std::unique_ptr<uint16_t[]> tail;
     bool compact = false, mono = false, close_up = false, lite = false;
-    bool programmed = false;
+    bool programmed = false, lite64 = false;
     size_t weights_count() const {
+        if (lite64)
+            return attention::lite64_features;
         if (programmed)
             return attention::lite_features - attention::programmed_removed;
         return lite       ? attention::lite_features
@@ -464,6 +502,8 @@ struct fd_mesh {
                           : hot_count;
     }
     size_t tail_count() const {
+        if (lite64)
+            return attention::lite64_outputs;
         if (programmed)
             return attention::programmed_outputs;
         return close_up  ? attention::near_outputs
@@ -478,7 +518,13 @@ struct fd_mesh {
             arena->pair = nullptr;
     }
 
-    float* workspace(int index = 0) const { return arena->begin() + index * workspace_floats; }
+    size_t workspace_size() const {
+        if (lite64)
+            return attention::lite64_workspace / (half ? 2 : 1);
+        return workspace_floats;
+    }
+
+    float* workspace(int index = 0) const { return arena->begin() + index * workspace_size(); }
 
     void float_features(const fd_image& image, const Roi& roi, float* a, fd::Workers* pair) const {
         Features<float>::run(image, roi, a, weights.get(), pair);
@@ -552,8 +598,11 @@ struct fd_mesh {
 #ifdef FD_ARM_FP16
                 if (half)
                     return attention::run_half(image, roi, out, scratch, half.get(), tail.get(), pair,
-                                               mono, close_up, lite, programmed);
+                                               mono, fd_mesh_input_size(this), programmed);
 #endif
+                if (lite64)
+                    return attention::Network<float, attention::lite64_side>::run(
+                        image, roi, out, scratch, weights.get(), tail.get(), pair, true, true);
                 if (lite)
                     return attention::Network<float, attention::lite_side>::run(
                         image, roi, out, scratch, weights.get(), tail.get(), pair, true, programmed);
@@ -586,7 +635,9 @@ struct fd_mesh {
                 infer();
             }
             if (lite && out.count == 106) {
-                if (programmed)
+                if (lite64)
+                    refine_irises<true, true>(image, out.points, tail.get() + attention::iris_filter);
+                else if (programmed)
                     refine_irises<true>(image, out.points, tail.get() + attention::iris_filter);
                 else
                     refine_irises<false>(image, out.points, nullptr);
@@ -621,7 +672,8 @@ static int create_mesh(fd_engine* engine, const char* path, int workers, fd_mesh
     try {
         std::unique_ptr<fd_mesh> mesh(new fd_mesh);
         fd::ModelReader model(path);
-        mesh->programmed = model.type("FDSL0206");
+        mesh->lite64 = model.type("FDSL0306");
+        mesh->programmed = mesh->lite64 || model.type("FDSL0206");
         mesh->lite = mesh->programmed || model.type("FDSL0106");
         mesh->close_up = mesh->lite || model.type("FDNA0106");
         mesh->mono = mesh->close_up || model.type("FDWY0106");
@@ -642,7 +694,7 @@ static int create_mesh(fd_engine* engine, const char* path, int workers, fd_mesh
                             [](uint16_t row) { return row >= attention::unique_rows; }))
                 return FD_MODEL_ERROR;
         }
-        const size_t needed = workspace_floats * workers;
+        const size_t needed = mesh->workspace_size() * workers;
         mesh->arena =
             engine ? fd::share_arena(engine, needed, workers == 2) : std::make_shared<fd::Arena>();
         if (!mesh->arena)
@@ -678,6 +730,8 @@ void fd_mesh_destroy(fd_mesh* mesh) {
     delete mesh;
 }
 int fd_mesh_input_size(const fd_mesh* mesh) {
+    if (mesh && mesh->lite64)
+        return attention::lite64_side;
     if (mesh && mesh->lite)
         return attention::lite_side;
     return mesh ? (mesh->close_up ? attention::near_side : mesh->compact ? 192 : 256) : 0;
@@ -685,7 +739,8 @@ int fd_mesh_input_size(const fd_mesh* mesh) {
 const char* fd_mesh_model_name(const fd_mesh* mesh) {
     if (!mesh)
         return "none";
-    return mesh->lite       ? "LITE_80"
+    return mesh->lite64     ? "LITE_64"
+           : mesh->lite     ? "LITE_80"
            : mesh->close_up ? "NEAR_112"
            : mesh->mono     ? "WSP_192"
            : mesh->compact  ? "FAST_192"

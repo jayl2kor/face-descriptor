@@ -2,7 +2,13 @@
 
 ## 검출기
 
-`yunet.fd`는 Shiqi Yu의 [OpenCV Zoo YuNet 2023mar](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet)의 파라미터를 변경한 배포 형식이다. 저작권 및 허가문은 [MIT 원문](LICENSE.YuNet)에 있다. 합성곱 채널과 검출 헤드의 저장 순서를 바꾸고 전용 헤더와 손상 검사를 추가했다. 원본 가중치로 재학습하지 않았다. 실험용 FP16 및 블록 INT8 파일은 배포본에서 제외한다.
+`yunet.fd`는 Shiqi Yu의 [OpenCV Zoo YuNet 2023mar](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet)의 파라미터를 변경한 배포 형식이다. 저작권 및 허가문은 [MIT 원문](LICENSE.YuNet)에 있다. 합성곱 채널과 검출 헤드의 저장 순서를 바꾸고 전용 헤더와 손상 검사를 추가했다. `yunet.fd` 자체는 재학습하지 않았다. 실험용 FP16 및 블록 INT8 파일은 배포본에서 제외한다.
+
+### 80px 동영상 검출기
+
+`scan-80.f16`은 위 YuNet의 색상 필터를 휘도에 맞추고 앞쪽 층의 가중치를 옮긴 뒤, 1채널 입력과 한 가지 크기의 출력 격자로 [다시 학습한 모델](../tools/fit_scan.py)이다. 영상의 매 프레임에서 현재 얼굴 후보와 5개 특징점을 계산한다. 합성곱에 배치 정규화를 반영하고 FP16으로 저장했다. 빌드 시 네이티브 라이브러리에 포함한다. [YuNet의 저작권과 MIT 허가문](LICENSE.YuNet)을 배포물에 동봉한다.
+
+- SHA-256 `54530fe11dc5bd244decdadd375e9aec3f240d89c9f0e7d8e22465fc68ff4f34`
 
 ## 선택 모듈
 
@@ -45,6 +51,14 @@
 - 시험판 7의 80px 모델 SHA-256 `b5adddf54d0bee1b7fdb389c73d1efe80c319c00888fcc71820a8ee71a126ffe`
 - 시험판 6의 80px 모델 SHA-256 `c43fef9fd104d462edfb068c4c69f33c065664f3ddeec02d195b83a3b97a5080`
 
+### 64px 동영상 106점 모델
+
+`mesh-64.fd`는 시험판 8의 `mesh-80.fd`를 바탕으로 한 [Apache License 2.0](LICENSE.Apache-2.0) 모델이다. 마지막 특징 추출 단계의 128개 채널에서 96개를 골라 연결된 필터와 좌표 가중치를 함께 줄였다. 64×64 입력에 맞게 자세와 좌표를 다시 학습하고 눈 주변 보정 모델을 갱신했다. [가중치 변환과 학습 코드](../tools/fit_compact.py)와 [측정 및 재현 방법](../docs/25-compact-106.md)을 공개한다.
+
+- SHA-256 `babc935607ecace7ce8060fad4179ab633cacddd446cb4fcf98793ff6ca0da60`
+
+시험판 9의 두 새 모델은 위 1996년, 2000년, 2017년 사진과 NASA/JSC의 [1994년 사진](https://commons.wikimedia.org/wiki/File:NASA_Astronaut_Group_15.jpg), NASA의 [1998년 사진](https://commons.wikimedia.org/wiki/File:Astronaut_class_of_1998.jpg), NASA/Robert Markowitz의 [2009년 사진](https://commons.wikimedia.org/wiki/File:Astronaut_class_group_20.jpg)에서 가져온 140명의 얼굴로 학습했다. 얼굴과 배경을 잘라 크기, 위치, 반전, 밝기, 회전, 부분 가림을 바꿨다. [사진별 학습 및 평가 구분](../tests/data/compact.json)과 [기존 학습 자료](../tests/data/recall.json)를 함께 사용한다. 원본 사진과 훈련용 입력은 모델 파일에 포함하지 않는다.
+
 ## 개발용 파일
 
 검증 입력과 모델의 정확한 다운로드 주소와 SHA-256은 [assets.py](../tools/assets.py)에 기록했다. 실행 시에는 다운로드하지 않는다.
@@ -53,6 +67,7 @@
 - [NASA Group 21](https://commons.wikimedia.org/wiki/File:NASA_Group_21.jpg)과 [2013 class of NASA astronauts](https://commons.wikimedia.org/wiki/File:2013_class_of_NASA_astronauts.jpg)는 NASA 공개 도메인 자료다. 두 사진에 같은 인물이 포함된다. `tests/data/duo.jpg`는 NASA Group 21 원본의 두 인물을 포함하는 영역(x=3072, y=200, 1152×2048)을 756×1344로 줄인 공개 도메인 시험 자료다. APK와 ZIP의 2명 입력은 이 사진에서 가로 위치를 이동한 네 프레임이다.
 - [2017 NASA Astronaut Candidate Class at Ellington Field](https://commons.wikimedia.org/wiki/File:2017_NASA_Astronaut_Candidate_Class_at_Ellington_Field_%2844253677894%29.jpg)는 NASA Goddard Space Flight Center, NASA / James Blair, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) 자료다. 검증에 축소, 화면 자르기와 수평 이동을 적용했다. 112px 보정과 80px 학습에 사용해 두 모델의 독립 평가에서 제외했다. 원본 파일은 배포하지 않는다.
 - NASA의 [2004년 사진](https://commons.wikimedia.org/wiki/File:2004_class_of_astronauts.jpg)과 [2025년 사진](https://commons.wikimedia.org/wiki/File:2025_Astronaut_Candidate_Class.jpg)은 시험판 7의 검증용이다. 각 사진에서 10명씩 잘라 홍채 중심을 표시하고 위치, 크기, 기울기와 밝기를 바꿔 영상을 만들었다. 두 사진을 학습에 쓰지 않았다. 위 1996·2000년 사진과 이 두 사진은 각 파일 설명에 공개 도메인으로 표시되어 있다. [NASA 이미지 이용 안내](https://www.nasa.gov/nasa-brand-center/images-and-media/)를 참고한다.
+- NASA의 [2021년 사진](https://commons.wikimedia.org/wiki/File:Jsc2021e062834.jpg)에서 자른 얼굴 10개는 이동, 재진입, 큰 얼굴 평가용이다. 카메라 영상의 출처와 사용한 구간은 [시험판 9 보고서](../docs/25-compact-106.md)에 있다.
 - [BlazeFace short-range](https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazeFace%20Model%20Card%20%28Short%20Range%29.pdf)는 별도 비교군으로만 사용한다.
 
 사진은 위에 설명한 모델 개발과 기능 시험에 사용했다. NASA 또는 사진 속 인물의 보증이나 제품 추천을 의미하지 않는다. 원본 코드, 배포 가중치, 원학습 데이터, 실제 처리할 영상의 권리는 별도로 검토해야 한다. 원학습 데이터의 상업적 이용 권리와 개별 제품의 배포 적합성은 현재 미확정이다.

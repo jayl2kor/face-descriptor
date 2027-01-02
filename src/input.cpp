@@ -20,7 +20,10 @@ Transform Transform::make(Rect r, int edge, bool square) {
     const float scale = float(edge) / std::max(r.w, r.h);
     const int w = std::max(1, int(std::round(r.w * scale)));
     const int h = std::max(1, int(std::round(r.h * scale)));
-    const int pw = square ? edge : (w + 31) & ~31, ph = square ? edge : (h + 31) & ~31;
+    // The internal 80px video scan uses a 48x80 or 80x48 grid. Keep
+    // the image aspect ratio, including the asymmetric letterbox pixel.
+    const int mask = edge == 80 ? 15 : 31;
+    const int pw = square ? edge : (w + mask) & ~mask, ph = square ? edge : (h + mask) & ~mask;
     return {r, pw, ph, (pw - w) / 2, (ph - h) / 2, w, h};
 }
 
@@ -34,6 +37,78 @@ Sample coordinate(int p, int n, int size, int base) {
     const int k = int(x);
     return {k + base, std::min(k + 1, size - 1) + base, x - k};
 }
+
+#if FD_VECTOR_PIXELS && (defined(__AVX2__) || defined(__ARM_NEON))
+namespace even_grid {
+using namespace pixel_batch;
+using S = short __attribute__((vector_size(width * 4)));
+struct Pair {
+    S b, g, r;
+};
+
+inline S saturated(S a, S b) {
+#ifdef __AVX2__
+    return (S)_mm256_adds_epi16((__m256i)a, (__m256i)b);
+#else
+    return vqaddq_s16(a, b);
+#endif
+}
+inline S finish(S channel) {
+    channel = (channel >> 7) + 128;
+    channel = channel < 0 ? S{} : channel;
+    return channel > 255 ? S{} + 255 : channel;
+}
+
+// Two neighboring pixels per 32-bit gather. Center the limited-range
+// BT.601 formulas at 128 and divide by two so their terms fit int16.
+// Saturating additions only clip values that would saturate in RGB.
+template <bool vu> inline Pair convert(U luma, U uv) {
+    S y = (S)((luma & 255u) | ((luma & 0xff00u) << 8));
+    y = ((y < 16 ? S{} + 16 : y) - 128) * 149 + 368;
+    const S u = (S)((uv >> (vu ? 8 : 0)) & 0xff00ffu) - 128;
+    const S v = (S)((uv >> (vu ? 0 : 8)) & 0xff00ffu) - 128;
+    return {finish(saturated(y + 2 * u, 256 * u)), finish(saturated(y, -50 * u - 104 * v)),
+            finish(saturated(y, 204 * v + (v >> 1)))};
+}
+inline F average(S top, S bottom) {
+    const U sum = (U)(top + bottom);
+    return __builtin_convertvector((sum & 65535u) + (sum >> 16), F) * .25f;
+}
+
+// An even sampling step places every output at the center of a 2x2
+// window. For steps divisible by four each window spans two chroma
+// pairs and rows. Eight source pixels per step leave room for all loads.
+template <bool vu> void sample(const fd_image& im, const Transform& t, int dx, int dy, float* dst) {
+    const bool transpose = im.rotation % 180;
+    const int sx = im.rotation == 90 || im.rotation == 180 ? -dx : dx;
+    const int sy = im.rotation == 180 || im.rotation == 270 ? -dy : dy;
+    int x0 = t.roi.x + dx / 2 - 1, y0 = t.roi.y + dy / 2 - 1;
+    if (sx < 0)
+        x0 = (transpose ? im.height : im.width) - 2 - x0;
+    if (sy < 0)
+        y0 = (transpose ? im.width : im.height) - 2 - y0;
+    I step{};
+    for (int k = 0; k < width; ++k)
+        step[k] = k * sx;
+    const I dl = transpose ? step * im.strides[0] : step;
+    const I dc = transpose ? (step / 2) * im.strides[1] : step;
+    for (int y = t.first_row(); y < t.end_row(); ++y) {
+        float* row = dst + ((y + t.top) * t.width + t.left) * 3;
+        const int v = y0 + y * sy;
+        for (int x = 0; x < t.scaled_w; x += width) {
+            int p = std::min(x, t.scaled_w - width);
+            int u = x0 + p * sx;
+            int ix = transpose ? v : u, iy = transpose ? u : v;
+            const auto* l = im.planes[0] + iy * im.strides[0] + ix;
+            const auto* c = im.planes[1] + (iy / 2) * im.strides[1] + ix - 1;
+            Pair a = convert<vu>(gather(l, dl), gather(c, dc));
+            Pair b = convert<vu>(gather(l + im.strides[0], dl), gather(c + im.strides[1], dc));
+            store(row + p * 3, average(a.b, b.b), average(a.g, b.g), average(a.r, b.r));
+        }
+    }
+}
+} // namespace even_grid
+#endif
 
 template <int bytes, bool rgb>
 void packed(const fd_image& im, const Transform& t, const Sample* xs, float* dst) {
@@ -234,6 +309,82 @@ void sample_pixel(const fd_image& im, int x, int y, float* out) {
     out[2] = float(std::clamp((l + 409 * cr) >> 8, 0, 255));
 }
 
+namespace {
+// The reduced detector samples the whole image at pixel centers. A camera
+// Y plane needs no chroma reads. Packed RGB uses integer BT.601 weights.
+template <int channels, bool red_first = false>
+void scan_pixels(const fd_image& im, const Transform& t, float* dst) {
+    const auto* base = im.planes[0];
+    ptrdiff_t dx = channels, dy = im.strides[0];
+    if (im.rotation == 90 || im.rotation == 180) {
+        base += (im.height - 1) * dy;
+        dy = -dy;
+    }
+    if (im.rotation == 180 || im.rotation == 270) {
+        base += (im.width - 1) * dx;
+        dx = -dx;
+    }
+    if (im.rotation % 180)
+        std::swap(dx, dy);
+    base += t.roi.x * dx + t.roi.y * dy;
+    constexpr int offset = channels == 1 ? 16 : 0;
+    constexpr float unit = channels == 1 ? 1.f / 219 : 1.f / (255 * 256);
+    auto value = [](const uint8_t* p) -> int {
+        if constexpr (channels == 1)
+            return p[0];
+        else
+            return 77 * p[red_first ? 0 : 2] + 150 * p[1] + 29 * p[red_first ? 2 : 0];
+    };
+    std::fill_n(dst, t.width * t.height, 0.f);
+    dst += t.top * t.width + t.left;
+    // 360p, 720p and 1080p use centered 2x2 samples with 8, 16 or
+    // 24 pixel steps. Rotate by changing strides, not by copying pixels.
+    const int sx = t.roi.w / t.scaled_w, sy = t.roi.h / t.scaled_h;
+    if (sx >= 2 && sy >= 2 && !((sx | sy) & 1) && sx * t.scaled_w == t.roi.w &&
+        sy * t.scaled_h == t.roi.h) {
+        base += (sx / 2 - 1) * dx + (sy / 2 - 1) * dy;
+        for (int y = 0; y < t.scaled_h; ++y) {
+            const auto* row = base + y * sy * dy;
+            for (int x = 0; x < t.scaled_w; ++x) {
+                const auto* p = row + x * sx * dx;
+                const int sum = value(p) + value(p + dx) + value(p + dy) + value(p + dy + dx);
+                dst[y * t.width + x] = (sum - 4 * offset) * (.25f * unit);
+            }
+        }
+        return;
+    }
+    Sample xs[80];
+    for (int x = 0; x < t.scaled_w; ++x)
+        xs[x] = coordinate(x, t.scaled_w, t.roi.w, 0);
+    for (int y = 0; y < t.scaled_h; ++y) {
+        const auto v = coordinate(y, t.scaled_h, t.roi.h, 0);
+        for (int x = 0; x < t.scaled_w; ++x) {
+            const auto u = xs[x];
+            auto line = [&](int j) {
+                const auto* row = base + j * dy;
+                return (1 - u.f) * value(row + u.lo * dx) + u.f * value(row + u.hi * dx);
+            };
+            dst[y * t.width + x] = ((1 - v.f) * line(v.lo) + v.f * line(v.hi) - offset) * unit;
+        }
+    }
+}
+} // namespace
+
+void preprocess_scan(const fd_image& im, const Transform& t, float* dst) {
+    switch (im.format) {
+    case FD_BGR:
+        return scan_pixels<3>(im, t, dst);
+    case FD_RGB:
+        return scan_pixels<3, true>(im, t, dst);
+    case FD_BGRA:
+        return scan_pixels<4>(im, t, dst);
+    case FD_RGBA:
+        return scan_pixels<4, true>(im, t, dst);
+    default:
+        return scan_pixels<1>(im, t, dst);
+    }
+}
+
 void preprocess(const fd_image& im, const Transform& t, float* dst) {
     Sample xs[1280];
     for (int x = 0; x < t.scaled_w; ++x)
@@ -252,6 +403,17 @@ void preprocess(const fd_image& im, const Transform& t, float* dst) {
     }
 #if FD_VECTOR_PIXELS
     if (t.scaled_w >= pixel_batch::width && pixel_batch::supported(im)) {
+#if defined(__AVX2__) || defined(__ARM_NEON)
+        if ((im.format == FD_NV12 || im.format == FD_NV21) && ((t.roi.x | t.roi.y) & 1) == 0) {
+            int dx = t.roi.w / t.scaled_w, dy = t.roi.h / t.scaled_h;
+            if (dx >= 8 && dy >= 8 && ((dx | dy) & 3) == 0 && dx * t.scaled_w == t.roi.w &&
+                dy * t.scaled_h == t.roi.h) {
+                if (im.format == FD_NV12)
+                    return even_grid::sample<false>(im, t, dx, dy, dst);
+                return even_grid::sample<true>(im, t, dx, dy, dst);
+            }
+        }
+#endif
         if (im.format == FD_RGBA)
             return camera<FD_RGBA>(im, t, xs, dst);
         if (im.format == FD_BGRA)
@@ -349,5 +511,25 @@ bool Snapshot::changed(const Snapshot& prev) const {
     for (size_t i = 0; i < samples.size(); ++i)
         sum += std::abs(int(samples[i]) - prev.samples[i]);
     return sum > int(samples.size()) * 48;
+}
+
+bool Snapshot::motion_in(const Snapshot& prev, const fd_face& box) const {
+    int cells = 0, changed = 0;
+    for (int y = 0; y < 12; ++y) {
+        const int py = (2 * y + 1) * height / 24;
+        if (py < box.y || py > box.y + box.height)
+            continue;
+        for (int x = 0; x < 16; ++x) {
+            const int px = (2 * x + 1) * width / 32;
+            if (px < box.x || px > box.x + box.width)
+                continue;
+            ++cells;
+            const int k = 16 * y + x;
+            if (std::abs(int(samples[k]) - prev.samples[k]) > 28 && ++changed >= 2)
+                return true;
+        }
+    }
+    // With too few samples, let the full detector decide.
+    return cells < 2;
 }
 } // namespace fd

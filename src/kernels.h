@@ -220,7 +220,13 @@ void pointwise(const T* src, T* dst, int pixels, const T*& m) {
     for (int c = 0; c < O; c += step) {
         const T* slopes = activate ? b + O + I * O + c : nullptr;
         int p = 0;
-        if constexpr (I == 128 && O >= 16 && std::is_same_v<T, uint16_t>) {
+        if constexpr ((I == 96 || I == 128) && O >= 16 && std::is_same_v<T, uint16_t>) {
+            if constexpr (I == 96 && O == 96) {
+                if (pixels == 25) {
+                    project<I, O, 9, residual, activate>(src, dst + c, b + c, m, slopes);
+                    p = 9;
+                }
+            }
             if (pixels == 9 || pixels == 36) {
                 for (; p < pixels; p += 9)
                     project<I, O, 9, residual, activate>(src + p * I, dst + p * O + c, b + c, m, slopes);
@@ -240,7 +246,7 @@ void pointwise(const T* src, T* dst, int pixels, const T*& m) {
             constexpr int tile = std::is_same_v<T, uint16_t> ? 8 : 6;
             // Finish eight remaining pixels as two groups of four. A
             // six-pixel group would read every filter twice more for the tail.
-            int end = pixels - pixels % tile;
+            int end = pixels - (pixels - p) % tile;
             if constexpr (tile == 6)
                 if (pixels - end == 2 && end >= tile)
                     end -= tile;
@@ -248,8 +254,8 @@ void pointwise(const T* src, T* dst, int pixels, const T*& m) {
                 project<I, O, tile, residual, activate>(src + p * I, dst + p * O + c, b + c, m, slopes);
         }
         // The last 3x3 feature map has only nine locations. Consume its
-        // three-pixel tail together instead of rereading 128x128 weights.
-        if constexpr (I == 128 && O >= 16 && lanes == 8 && std::is_same_v<T, float>) {
+        // three-pixel tail together instead of rereading the weights.
+        if constexpr ((I == 96 || I == 128) && O >= 16 && lanes == 8 && std::is_same_v<T, float>) {
             if (pixels - p == 3) {
                 project<I, O, 3, residual, activate>(src + p * I, dst + p * O + c, b + c, m, slopes);
                 p += 3;

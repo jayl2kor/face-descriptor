@@ -59,13 +59,17 @@ class ProgrammedLite(nn.Module):
         z = F.linear(F.linear(u, self.encode), self.decode, self.offset)
         return z.index_select(1, n.indices), eye
 
-    def store(self, path, eyes, filters):
+    def backbone(self):
         n = self.net
-        tensors = [n.b, n.start.permute(1, 2, 3, 0), n.a]
+        yield from (n.b, n.start.permute(1, 2, 3, 0), n.a)
         for i, stage in enumerate([*n.stages, n.end]):
             for j, block in enumerate(stage):
                 if (i, j) not in REMOVED:
-                    tensors.extend(block.arrays())
+                    yield from block.arrays()
+
+    def store(self, path, eyes, filters, *, compact=False):
+        n = self.net
+        tensors = list(self.backbone())
         tensors.extend(
             [
                 torch.cat((torch.zeros(RANK, 1), self.encode), 1),
@@ -76,16 +80,17 @@ class ProgrammedLite(nn.Module):
             [v.detach().numpy().ravel() for v in tensors]
             + [eyes.ravel(), filters.ravel()]
         ).astype("<f2")
-        if data.size != 158153 or not np.isfinite(data).all():
+        expected = 118945 if compact else 158153
+        if data.size != expected or not np.isfinite(data).all():
             raise ValueError("Invalid programmed model size or weights")
         pack_file(
             path,
-            b"FDSL0206",
+            b"FDSL0306" if compact else b"FDSL0206",
             data.tobytes() + n.indices.numpy().astype("<u2").tobytes(),
         )
 
 
-def iris_samples():
+def iris_samples(*, n=128, sigma=(0.040, 0.050)):
     """Generate jittered full-resolution grids using only labeled training eyes."""
 
     rng = np.random.default_rng(6586)
@@ -115,13 +120,12 @@ def iris_samples():
                     interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR,
                 )
                 center = (eye + 0.5) * scale
-                n = 128
                 a = rng.normal(angle, 0.105, n)
                 ux = np.stack((np.cos(a), np.sin(a)), 1)
                 b = np.stack((ux, ux[:, ::-1] * [-1, 1]), 1) * (
                     scale * gap * rng.normal(0.465, 0.053, (n, 1, 1))
                 )
-                offset = rng.normal(0, [0.040, 0.050], (n, 2))
+                offset = rng.normal(0, sigma, (n, 2))
                 coords = (
                     np.einsum("nwhi,nij->nwhj", grid - offset[:, None, None, :], b)
                     + center

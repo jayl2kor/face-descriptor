@@ -20,6 +20,15 @@ static void expand(const uint16_t* src, float* dst, size_t n) {
     }
 }
 
+Heads half_scan(const uint16_t* weights, float* memory, int w, int h) {
+    const int n = w * h;
+    auto* a = reinterpret_cast<uint16_t*>(memory);
+    narrow(memory + n, a + n, n);
+    const auto* scores = DetectorLayers<uint16_t>::scan(a, weights, w, h);
+    expand(scores, memory + n, n / 4);
+    return {{memory + n, nullptr, nullptr}};
+}
+
 static Heads decode_planes(float* memory, int n) {
     // Decode and NMS stay in FP32. Write past the three live half planes.
     const auto* a = reinterpret_cast<const uint16_t*>(memory);
@@ -125,11 +134,14 @@ void attention::crop_luma(const fd_image& im, const Roi& roi, uint16_t* dst, int
 
 void attention::run_half(const fd_image& im, const Roi& roi, fd_landmark_result& out, float* work,
                          const uint16_t* weights, const uint16_t* tail, Workers* pair, bool mono,
-                         bool close_up, bool lite, bool programmed) {
-    if (lite)
+                         int input_size, bool programmed) {
+    if (input_size == lite64_side)
+        return Network<uint16_t, lite64_side>::run(im, roi, out, reinterpret_cast<uint16_t*>(work),
+                                                   weights, tail, pair, true, true);
+    if (input_size == lite_side)
         return Network<uint16_t, lite_side>::run(im, roi, out, reinterpret_cast<uint16_t*>(work),
                                                  weights, tail, pair, true, programmed);
-    if (close_up)
+    if (input_size == near_side)
         return Network<uint16_t, near_side>::run(im, roi, out, reinterpret_cast<uint16_t*>(work),
                                                  weights, tail, pair, true);
     Network<uint16_t>::run(im, roi, out, reinterpret_cast<uint16_t*>(work), weights, tail, pair, mono);

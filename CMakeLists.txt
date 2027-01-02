@@ -7,6 +7,13 @@ option(FD_AVX2 "Require AVX2 and FMA on target x86 CPUs" OFF)
 option(FD_TUNE_A10 "Tune arm64 CPU scheduling for the Apple A10" OFF)
 option(BUILD_SHARED_LIBS "Build shared libraries" ON)
 add_library(fdsdk src/fdsdk.cpp src/input.cpp src/tracking.cpp src/motion.cpp src/yunet.cpp src/mesh.cpp)
+# Embed the small video head so the existing detector file and C API stay compatible.
+set(scan_file "${CMAKE_CURRENT_SOURCE_DIR}/models/scan-80.f16")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${scan_file}")
+file(READ "${scan_file}" scan_hex HEX)
+string(REGEX REPLACE "(..)(..)" "0x\\2\\1," scan_words "${scan_hex}")
+configure_file(src/scan_weights.h.in scan_weights.h @ONLY)
+target_include_directories(fdsdk PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
     option(FD_ANDROID_FP16 "Use FP16 convolutions on compatible ARM64 CPUs" ON)
     if(FD_ANDROID_FP16)
@@ -45,7 +52,8 @@ endif()
 install(TARGETS fdsdk)
 install(FILES include/fdsdk.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 install(FILES models/yunet.fd models/LICENSE.YuNet models/mesh.fd models/mesh-192.fd
-        models/mesh-192-wsp.fd models/mesh-112.fd models/mesh-80.fd models/landmark-map.csv models/LICENSE.Apache-2.0 models/NOTICE.md
+        models/mesh-192-wsp.fd models/mesh-112.fd models/mesh-80.fd models/mesh-64.fd
+        models/landmark-map.csv models/LICENSE.Apache-2.0 models/NOTICE.md
         DESTINATION ${CMAKE_INSTALL_DATADIR}/fdsdk)
 
 option(FD_TOOLS "Build command-line benchmark and validation tools" ON)
@@ -56,6 +64,10 @@ if(FD_TOOLS)
         target_include_directories(fd_near_features PRIVATE src)
         target_link_libraries(fd_near_features PRIVATE fdsdk)
         target_compile_options(fd_near_features PRIVATE $<TARGET_PROPERTY:fdsdk,COMPILE_OPTIONS>)
+        if(BUILD_TESTING)
+            # Catch changes in the internal network used to generate training targets.
+            set_property(TARGET fd_near_features PROPERTY EXCLUDE_FROM_ALL FALSE)
+        endif()
     endif()
     add_executable(fd_bench tools/bench.cpp)
     add_executable(fd_live_bench tools/live_bench.cpp)
@@ -89,7 +101,8 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/models/mesh-192.fd"
         "${CMAKE_CURRENT_SOURCE_DIR}/models/mesh-192-wsp.fd"
         "${CMAKE_CURRENT_SOURCE_DIR}/models/mesh-112.fd"
-        "${CMAKE_CURRENT_SOURCE_DIR}/models/mesh-80.fd")
+        "${CMAKE_CURRENT_SOURCE_DIR}/models/mesh-80.fd"
+        "${CMAKE_CURRENT_SOURCE_DIR}/models/mesh-64.fd")
     add_executable(fd_pixels_test tests/pixels.cpp)
     target_compile_features(fd_pixels_test PRIVATE cxx_std_17)
     target_compile_options(fd_pixels_test PRIVATE $<TARGET_PROPERTY:fdsdk,COMPILE_OPTIONS>)

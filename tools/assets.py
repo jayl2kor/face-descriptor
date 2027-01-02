@@ -23,10 +23,20 @@ ASSETS = {
         "https://upload.wikimedia.org/wikipedia/commons/7/77/2017_NASA_Astronaut_Candidate_Class_at_Ellington_Field_%2844253677894%29.jpg",
         "0c5acf2924bfe40a7441e0ea627a43d5ff6cecbbfad8dfd6bb9a779086e807a2",
     ),
+    "nasa1994": (
+        ".cache/nasa1994.jpg",
+        "https://upload.wikimedia.org/wikipedia/commons/1/18/NASA_Astronaut_Group_15.jpg",
+        "db34d3a7fb583afb7d56bd693de7686c07c0576b91deb0bd37b3f4b36917a2cb",
+    ),
     "nasa1996": (
         ".cache/nasa1996.jpg",
         "https://upload.wikimedia.org/wikipedia/commons/b/b3/Group_portrait_of_1996_astronaut_candidates.jpg",
         "a01251ec7e312cace3a2824965994aae90ffe6e565b27e9eb9112f9bec954940",
+    ),
+    "nasa1998": (
+        ".cache/nasa1998.jpg",
+        "https://upload.wikimedia.org/wikipedia/commons/3/39/Astronaut_class_of_1998.jpg",
+        "55133407020de9c1ca32fdcacc361f51e34e99107b282c2f0898a808856555fc",
     ),
     "nasa2000": (
         ".cache/nasa2000.jpg",
@@ -37,6 +47,16 @@ ASSETS = {
         ".cache/nasa2004.jpg",
         "https://upload.wikimedia.org/wikipedia/commons/0/0f/2004_class_of_astronauts.jpg",
         "fb729afa0cd174f73a64c5407579a6f49058122d74235f45a3b8ceef9bde7fb3",
+    ),
+    "nasa2009": (
+        ".cache/nasa2009.jpg",
+        "https://upload.wikimedia.org/wikipedia/commons/4/44/Astronaut_class_group_20.jpg",
+        "d90bd897da3c3c5e893459a84040591c875cb63bd2fdfef4604f1652ad7032d5",
+    ),
+    "nasa2021": (
+        ".cache/nasa2021.jpg",
+        "https://upload.wikimedia.org/wikipedia/commons/8/8c/Jsc2021e062834.jpg",
+        "7776be3182800ce53320ba55be005c20874a7a14b4a6141564f3802802c6ad1a",
     ),
     "nasa2025": (
         ".cache/nasa2025.jpg",
@@ -81,7 +101,7 @@ def fetch(name):
     path = ROOT / filename
     if not path.exists():
         with urlopen(url, timeout=60) as response:
-            data = response.read(8_000_000)
+            data = response.read(12_000_000)
         if hashlib.sha256(data).hexdigest() != expected:
             raise ValueError(f"Unrecognized file from {url}")
         path.parent.mkdir(exist_ok=True, parents=True)

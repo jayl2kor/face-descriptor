@@ -1,0 +1,6 @@
+#pragma once
+#include <cstdint>
+
+namespace fd {
+alignas(16) constexpr uint16_t scan_weights[] = {@scan_words@};
+} // namespace fd

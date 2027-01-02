@@ -11,25 +11,30 @@ constexpr int halo = 4;
 template <class T> struct DetectorLayers {
     using V = Vector<T>;
     static constexpr int lanes = vector_width<T>;
-    static void stem_row(const T* src, T* dst, int w, int y, const T* m) {
+    template <int channels = 3> static void stem_row(const T* src, T* dst, int w, int y, const T* m) {
         const int top = (y == 0);
-        const T* row = src + (y - 1 + top) * w * 3;
-        const T* filter = m + 16 + top * 9 * 16;
-        stem_stride2<1, true>(row, w * 3, dst, m, filter + 3 * 16, 3 - top, 6);
+        const T* row = src + (y - 1 + top) * w * channels;
+        const T* filter = m + 16 + top * 3 * channels * 16;
+        stem_stride2<1, true, channels>(row, w * channels, dst, m, filter + channels * 16, 3 - top,
+                                        channels * 2);
         int x = 2;
         dst += 16;
         if constexpr (lanes == 8 && std::is_same_v<T, float>) {
             // Leave a multiple of four plus three outputs at the right edge.
             for (; x + 24 <= w; x += 24, dst += 12 * 16) {
-                stem_stride2<6, true>(row + (x - 1) * 3, w * 3, dst, m, filter, 3 - top, 9);
-                stem_stride2<6, true>(row + (x + 11) * 3, w * 3, dst + 6 * 16, m, filter, 3 - top, 9);
+                stem_stride2<6, true, channels>(row + (x - 1) * channels, w * channels, dst, m, filter,
+                                                3 - top, channels * 3);
+                stem_stride2<6, true, channels>(row + (x + 11) * channels, w * channels, dst + 6 * 16, m,
+                                                filter, 3 - top, channels * 3);
             }
         }
         for (; x + 8 <= w; x += 8, dst += 4 * 16)
-            stem_stride2<4, true>(row + (x - 1) * 3, w * 3, dst, m, filter, 3 - top, 9);
-        // A multiple-of-32 width leaves three outputs after the left border.
+            stem_stride2<4, true, channels>(row + (x - 1) * channels, w * channels, dst, m, filter,
+                                            3 - top, channels * 3);
+        // A multiple-of-16 width leaves three outputs after the left border.
         assert(x + 6 == w);
-        stem_stride2<3, true>(row + (x - 1) * 3, w * 3, dst, m, filter, 3 - top, 9);
+        stem_stride2<3, true, channels>(row + (x - 1) * channels, w * channels, dst, m, filter, 3 - top,
+                                        channels * 3);
     }
 
     // Four padded rows suffice for a pair of adjacent depthwise rows. Pool directly
@@ -130,14 +135,18 @@ template <class T> struct DetectorLayers {
                 high += 64;
             }
     }
+    template <int channels = 3>
     static const T* stem(T* a, const T* m, int w, int h, RemainingRows* remaining) {
         const int n = w * h;
-        T* ring = a + (remaining ? 2 * n + 3 * w : 3 * n);
+        T* ring = a + (channels == 1 ? 2 * n : remaining ? 2 * n + 3 * w : 3 * n);
         T* line = ring + 4 * (w / 2 + 2) * 16;
         const T* stem = m;
-        m += 16 * 28;
+        m += 16 * (1 + channels * 9);
         pooled_block<16>(a, ring, w / 2, h / 2, m + 17 * 16, [&](int y, T* row) {
-            if (remaining && y >= h / 4) {
+            if constexpr (channels == 1) {
+                // Grayscale input starts just above the first output plane.
+                stem_row<1>(a + n, line, w, 2 * y, stem);
+            } else if (remaining && y >= h / 4) {
                 // The first pooled half occupies n/2 floats. Keep the last RGB
                 // row for the first 3x3 window that straddles the two halves.
                 T* lower = a + n / 2;
@@ -155,18 +164,37 @@ template <class T> struct DetectorLayers {
         return m + (17 + 10) * 16;
     }
 
+    template <bool compact = false>
     static const T* backbone(T* a, const T* m, int w, int h, RemainingRows* remaining) {
-        m = stem(a, m, w, h, remaining);
+        constexpr int input_channels = compact ? 1 : 3;
+        m = stem<input_channels>(a, m, w, h, remaining);
         const int n = w * h;
         T* ring = a + 2 * n;
         stream_block<16, 16>(a, a + n, ring, w / 4, h / 4, m);
         stream_block<16, 32>(a + n, a, ring, w / 4, h / 4, m);
         stream_block<32, 32>(a, a, ring, w / 4, h / 4, m);
-        pooled_block<64>(a, ring, w / 4, h / 4, m + 33 * 64, [&](int y, T* row) {
+        constexpr int channels = compact ? 32 : 64;
+        pooled_block<channels>(a, ring, w / 4, h / 4, m + 33 * channels, [&](int y, T* row) {
             const T* p = m;
-            pointwise<32, 64>(a + y * (w / 4) * 32, row, w / 4, p);
+            pointwise<32, channels>(a + y * (w / 4) * 32, row, w / 4, p);
         });
-        return m + (33 + 10) * 64;
+        return m + (33 + 10) * channels;
+    }
+
+    // One stride-eight head for nearby faces. Its 6x10 cells cover the
+    // entire image, independently of previously measured boxes.
+    static T* scan(T* a, const T* weights, int w, int h) {
+        assert((w == 48 && h == 80) || (w == 80 && h == 48));
+        const T* m = backbone<true>(a, weights, w, h, nullptr);
+        const int cells = w * h / 64;
+        T* temp = a + cells * 32;
+        for (int i = 0; i < 3; ++i) {
+            pointwise<32, 32>(a, temp, cells, m);
+            spatial<32, true>(temp, a, w / 8, h / 8, m, 0, h / 8);
+        }
+        pointwise<32, 16>(a, temp, cells, m);
+        assert(m == weights + scan_count);
+        return temp;
     }
 
     static void pyramid(T* a, const T*& m, int w, int h, Band band = {0, nullptr}) {
@@ -239,6 +267,7 @@ template <class T> struct DetectorLayers {
 };
 
 #ifdef FD_ARM_FP16
+Heads half_scan(const uint16_t* weights, float* memory, int w, int h);
 void narrow(const float* src, uint16_t* dst, size_t n);
 Heads half_detector_serial(RemainingRows& input, const uint16_t* weights, float* memory,
                            size_t capacity);
