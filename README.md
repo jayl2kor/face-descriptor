@@ -4,19 +4,19 @@
 
 ## 갤럭시에서 바로 써 보기
 
-**[갤럭시 테스트 APK 다운로드](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.8/fdsdk-galaxy-arm64.apk)** · [배포 파일 전체](https://github.com/jayl2kor/face-descriptor/releases/tag/v0.1.0-android.8) · [SHA-256 확인](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.8/SHA256SUMS.txt)
+**[갤럭시 테스트 APK 다운로드](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.9/fdsdk-galaxy-arm64.apk)** · [배포 파일 전체](https://github.com/jayl2kor/face-descriptor/releases/tag/v0.1.0-android.9) · [SHA-256 확인](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.9/SHA256SUMS.txt)
 
-**시험판 8은 1~2명이 나오는 영상에서 작은 얼굴 누락과 106점 흔들림을 줄였다.** 매 프레임 전체 화면을 검사하고 검출한 모든 얼굴에서 홍채 중심을 포함한 106점을 다시 계산한다. 기본값은 검출 96px, 랜드마크 80×80, CPU 1스레드다. GPU와 NPU는 사용하지 않는다.
+**시험판 9에서 1·2명 영상의 얼굴 검출과 전원 106점 계산 시간이 시험판 8의 약 절반으로 줄었다.** 360p·720p·1080p 기본 샘플을 개발 PC의 CPU 한 코어에서 연속 처리한 결과다. 매 프레임 전체 화면을 검사하고 검출한 얼굴마다 홍채 중심을 포함한 106점을 원본에서 새로 계산한다. GPU와 NPU는 사용하지 않는다.
 
-[시험판 7과 비교](docs/24-programmed-106.md)했을 때 평가 영상의 얼굴 15,120건 중 106점까지 얻지 못한 경우가 **44건에서 13건**으로 줄었다. PC 단일 코어에서 720p·1080p NV12를 연속 처리한 중앙값은 전원 106점 구간에서 약 15%, 검출 포함 시 9~12% 단축됐다. Android ARM64 에뮬레이션에서 기본 설정의 SDK 할당량은 약 1.47~1.59MB였다. **Galaxy S10의 3ms 달성 여부와 앱 CPU 사용률은 실기기 측정 전이다.**
+기본값은 검출 긴 변 96/80px 자동 전환, 랜드마크 64×64, CPU 1스레드다. [시험판 8과 비교](docs/25-compact-106.md)한 사진 기반 시험에서 106점까지 얻지 못한 얼굴은 15,120건 중 **13건에서 0건**으로 줄었다. Android ARM64 에뮬레이션에서 기본 샘플의 네이티브 SDK 할당량은 **0.84~0.96MB**였다. **Galaxy S10의 3ms 달성 여부와 앱 CPU 사용률은 실기기에서 확인해야 한다.**
 
 Android 7.0 이상, 64비트 ARM 앱을 지원하는 기기용이다. APK는 테스트 인증서로 서명했다. [설치 방법과 Kotlin 예제](docs/android-106.md)를 참고한다.
 
 | 용도 | 다운로드 | 포함 내용 |
 | --- | --- | --- |
-| 갤럭시에서 설치 후 확인 | [APK](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.8/fdsdk-galaxy-arm64.apk) | 사진 106점 표시와 360p·720p·1080p·4K 측정 |
-| Kotlin·Java 앱 연동 | [AAR](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.8/fdsdk-android-arm64.aar) | `org.fdsdk.Face106`, JNI, ARM64 라이브러리, 모델 |
-| C·C++ 연동 및 ADB 측정 | [네이티브 ZIP](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.8/fdsdk-android-arm64-106.zip) | 헤더, 공유 라이브러리, 모델, 예제, NV12 입력 7종, 일괄 측정 도구 |
+| 갤럭시에서 설치 후 확인 | [APK](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.9/fdsdk-galaxy-arm64.apk) | 사진 106점 표시와 360p·720p·1080p·4K 측정 |
+| Kotlin·Java 앱 연동 | [AAR](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.9/fdsdk-android-arm64.aar) | `org.fdsdk.Face106`, JNI, ARM64 라이브러리, 모델 |
+| C·C++ 연동 및 ADB 측정 | [네이티브 ZIP](https://github.com/jayl2kor/face-descriptor/releases/download/v0.1.0-android.9/fdsdk-android-arm64-106.zip) | 헤더, 공유 라이브러리, 모델, 예제, NV12 입력 7종, 일괄 측정 도구 |
 
 1. 갤럭시에서 APK를 설치한 뒤 **FDSDK 106**을 연다. 확대된 얼굴에 검출 상자와 106점이 표시된다. 사진을 누르면 전체 사진과 얼굴별 확대 화면을 번갈아 볼 수 있다.
 2. **사진 선택**으로 기기의 사진을 확인한다. 최대 10명을 처리한다. 앱은 카메라, 전체 사진 접근, 인터넷 권한을 요청하지 않는다.
@@ -26,7 +26,7 @@ Android 7.0 이상, 64비트 ARM 앱을 지원하는 기기용이다. APK는 테
 
 **목표는 얼굴 검출이 끝난 뒤 3ms 안에 모든 얼굴의 106점을 계산하고 좌표 검사를 마치는 것이다.** 2명이면 두 얼굴의 212점이 모두 나올 때까지 잰다.
 
-1. **검출 96px · 근거리**, **106점 80px · 고속**, **CPU 1스레드**, NV12, 600프레임·30fps로 설정한다. 720×1280과 1080×1920에서 각각 1명과 2명으로 측정한다. 앱에서 이미 읽어 온 RGBA를 쓴다면 같은 조건에서 **RGBA · 읽기 완료 후**도 비교한다.
+1. **검출 96/80px · 자동**, **106점 64px · 고속**, **CPU 1스레드**, NV12, 600프레임·30fps로 설정한다. 720×1280과 1080×1920에서 각각 1명과 2명으로 측정한다. 앱에서 이미 읽어 온 RGBA를 쓴다면 같은 조건에서 **RGBA · 읽기 완료 후**도 비교한다.
 2. **전원 106점 3ms 이내**가 **600/600**인지 확인한다. 얼굴 누락, 예상 인원 불일치, 예측으로 대체한 프레임, 점 누락과 시간 초과는 실패로 센다.
 3. **106점 3ms · SDK 4MB**에 **통과**가 표시되는지 확인한다. 예열 뒤 600회와 별도로 **첫 실행**도 전원 106점이 3ms 이내에 나와야 하며, 검출기와 랜드마크 모델의 네이티브 할당량 합계가 4,000,000바이트 이하여야 한다.
 4. **측정 JSON 공유**로 결과를 저장한다. [기기 측정 안내](docs/android-106.md#전원-106점-3ms와-메모리-4mb-확인)에서 메모리 범위와 첫 실행 기록을 확인할 수 있다.
@@ -36,7 +36,7 @@ Android 7.0 이상, 64비트 ARM 앱을 지원하는 기기용이다. APK는 테
 | 3ms 이내에 전원을 처리한 프레임 수 | `all_landmarks_within_3ms` | 예정 프레임 수인 `slots`와 비교한다 |
 | 전원 106점과 메모리 | `landmarks_3ms_and_memory_pass` | 첫 실행을 포함해 모든 조건을 만족하면 `true` |
 | 106점 처리 시간 | `first_landmarks_ms`, `landmarks_ms` | 첫 실행과 예열 후 통계를 구분한다 |
-| BytePlus 검출 호출과 비교 | `wall_ms[0]`, `wall_ms[2]` | 얼굴 검출과 전원 106점을 합친 호출 평균과 P95다 |
+| 검출과 106점을 합친 시간 | `wall_ms[0]`, `wall_ms[1]`, `wall_ms[2]` | 평균, P50, P95다. 시험판 8과 9의 같은 입력에서 P50 비율을 비교한다 |
 | 재생 중 앱 CPU | `cpu_one_core_pct` | 한 코어를 계속 사용하면 100%다 |
 
 카메라 읽기와 후속 필터는 호출 시간에서 제외한다. 3ms는 측정 기준이며 동기 호출이 3ms에 강제로 중단되지는 않는다.
@@ -46,32 +46,50 @@ Android 7.0 이상, 64비트 ARM 앱을 지원하는 기기용이다. APK는 테
 | 용도 | Kotlin·Java 호출 |
 | --- | --- |
 | 가까운 1~2명, 기본 고속 모델 | `Face106.open(context, 96)` |
-| 검출 크기만 224px로 올리고 80px 모델 유지 | `Face106.open(context, 224, Face106.Model.LITE_80, 1)` |
+| 검출 크기만 224px로 올리고 64px 모델 유지 | `Face106.open(context, 224, Face106.Model.LITE_64, 1)` |
+| 시험판 8의 80px 랜드마크 모델 사용 | `Face106.open(context, 96, Face106.Model.LITE_80, 1)` |
 | 시험판 5의 112px 모델과 비교 | `Face106.open(context, 96, Face106.Model.NEAR_112, 1)` |
 | 작은 얼굴을 놓치거나 눈과 윤곽이 흔들릴 때 | `Face106.open(context, 224, Face106.Model.WSP_192, 1)` |
 
-`Face106.open(context, edge)`는 검출 긴 변이 96px일 때 `LITE_80`, 나머지 크기에서는 `WSP_192`를 선택한다. 모두 CPU 1스레드로 실행한다. 기존 256px 모델과 2스레드 조합은 `Face106.open(context, 224, Face106.Model.STANDARD_256, 2)`로 선택한다.
+`Face106.open(context, edge)`는 검출 긴 변이 96px일 때 `LITE_64`, 나머지 크기에서는 `WSP_192`를 선택한다. 모두 CPU 1스레드로 실행한다. 기존 256px 모델과 2스레드 조합은 `Face106.open(context, 224, Face106.Model.STANDARD_256, 2)`로 선택한다.
 
-9:16 원본 영상에서 기본 검출 입력은 패딩을 포함해 64×96이다. 작은 얼굴을 놓쳤거나 다른 인물이 들어오는 징후가 있으면 원본의 해당 영역을 추가로 검사한다. 위치가 불분명하면 같은 프레임 전체를 224px 또는 320px로 다시 본다. 이 비용은 `wall_ms`에 포함되고 추가 검사가 발생한 프레임 수는 `extra_pass_frames`에 기록된다.
+9:16 영상은 처음에 패딩 포함 64×96으로 검사한다. 동일한 1·2명이 두 프레임 연속 확실하게 잡히면 다음 프레임부터 전체 화면을 48×80으로 검사한다. 추적이 불안정하거나 새 사람이 나타나면 같은 프레임에서 원본의 해당 영역이나 전체 화면을 다시 검사한다. 이 시간도 `wall_ms`에 들어간다. 80px 검사를 시도한 프레임 수는 `reduced_scan_frames`, 추가 검사가 발생한 프레임 수는 `extra_pass_frames`다.
 
-시험판 8의 `mesh-80.fd`는 새 형식 `FDSL0206`이다. 네이티브 라이브러리와 모델을 함께 교체한다. 새 라이브러리는 시험판 6·7의 80px 모델도 읽을 수 있다.
+`mesh-64.fd`의 형식은 `FDSL0306`이다. 라이브러리와 모델을 함께 교체한다. 시험판 9에서도 기존 모델 5종을 읽을 수 있다. 이전 버전과 검출까지 비교하려면 각 버전의 APK 또는 ZIP을 사용한다.
 
-![720p ARM64 출력. 왼쪽은 1명, 가운데와 오른쪽은 2명 영상에서 잘라낸 각 얼굴의 106점](benchmarks/programmed/preview.jpg)
+![720p ARM64 출력. 왼쪽은 1명, 가운데와 오른쪽은 2명 영상에서 잘라낸 각 얼굴의 106점](benchmarks/compact64/preview.jpg)
 
-[시험판 8의 가중치 최적화와 검증](docs/24-programmed-106.md) · [시험판 7의 얼굴 누락·106점 흔들림·지연 시간 비교](docs/23-recall-106.md) · [시험판 6의 106점 3ms 측정과 큰 얼굴 검증](docs/22-lite-106.md) · [이전 싱글코어 측정](docs/21-single-kernels.md) · [106점 모델별 품질 비교](docs/19-single-106.md) · [BytePlus 사양과 관련 논문 조사](docs/20-mobile-references.md) · [검출 크기별 시험](docs/17-portrait-106.md)
+[시험판 9의 106점 샘플과 측정 보고서](docs/25-compact-106.md) · [시험판 8의 가중치 최적화와 검증](docs/24-programmed-106.md) · [시험판 7의 얼굴 누락·106점 흔들림·지연 시간 비교](docs/23-recall-106.md) · [시험판 6의 106점 3ms 측정과 큰 얼굴 검증](docs/22-lite-106.md) · [이전 싱글코어 측정](docs/21-single-kernels.md) · [106점 모델별 품질 비교](docs/19-single-106.md) · [BytePlus 사양과 관련 논문 조사](docs/20-mobile-references.md) · [검출 크기별 시험](docs/17-portrait-106.md)
 
 <details>
-<summary>이전 시험판 화면과 샘플 구성</summary>
+<summary>시험판 9의 Android 화면과 샘플 구성</summary>
 
 <p>
-  <img src="docs/images/android-106.png" width="254" alt="기본 샘플 얼굴에 106점을 표시한 확대 화면">
+  <img src="docs/images/android-compact.png" width="254" alt="기본 샘플 얼굴에 106점을 표시한 확대 화면">
 </p>
 
-위 사진은 이전 시험판의 Android 7.0 ARM64 에뮬레이터 화면이다. 세로 시험은 1명 샘플과 서로 다른 2명이 나온 샘플을 세 가지 해상도로 재생한다. 4K 측정에는 같은 얼굴을 열 위치에 놓고 움직인 샘플을 사용한다. 실제 카메라와 필터를 연결할 때는 입력 변환과 화면 출력 시간도 측정해야 한다.
+위 사진은 시험판 9를 Android 7.0 ARM64 에뮬레이터에서 실행한 화면이다. 세로 시험은 1명 샘플과 서로 다른 2명이 나온 샘플을 세 가지 해상도로 재생한다. 4K 측정에는 같은 얼굴을 열 위치에 놓고 움직인 샘플을 사용한다. 실제 카메라와 필터를 연결할 때는 입력 변환과 화면 출력 시간도 측정해야 한다.
 
 </details>
 
 ## 성능과 검증 범위
+
+### 시험판 9와 시험판 8의 검출 포함 시간
+
+개발 PC의 한 코어에서 기본 설정과 NV12 입력으로 측정했다. 단위는 ms이고 순서는 시험판 8 → 9다. 전원 106점은 검출한 모든 얼굴의 점을 계산한 시간이다. 30fps 비교는 같은 프레임을 두 버전에 번갈아 전달했다.
+
+| 입력 | 연속 합계 P50 | 전원 106점 P50 | 30fps 합계 P50 | 30fps 합계 P95 |
+| --- | ---: | ---: | ---: | ---: |
+| 360p 1명 | 0.192 → 0.087 | 0.101 → 0.057 | 0.225 → 0.111 | 0.252 → 0.131 |
+| 360p 2명 | 0.290 → 0.143 | 0.201 → 0.113 | 0.329 → 0.169 | 0.365 → 0.197 |
+| 720p 1명 | 0.196 → 0.088 | 0.103 → 0.057 | 0.242 → 0.118 | 0.299 → 0.154 |
+| 720p 2명 | 0.301 → 0.147 | 0.206 → 0.116 | 0.336 → 0.169 | 0.391 → 0.213 |
+| 1080p 1명 | 0.199 → 0.090 | 0.103 → 0.057 | 0.255 → 0.122 | 0.299 → 0.149 |
+| 1080p 2명 | 0.299 → 0.147 | 0.204 → 0.115 | 0.366 → 0.185 | 0.398 → 0.206 |
+
+- [연속 처리](benchmarks/compact64/compare.jsonl)에서 NV12·RGBA 12개 조건의 P50은 이전의 45.0~52.9%였다. 시험판 9는 총 28,800프레임에서 얼굴 43,200건의 106점을 모두 반환했다. [같은 30fps 입력을 두 버전에 번갈아 전달한 시험](benchmarks/compact64/paired-30fps.jsonl)에서도 검출 포함 P50은 이전의 48.0~51.4%였다.
+- [실제 대화 영상](docs/25-compact-106.md#대화-영상)에서는 4개 영상을 16개 조건으로 재생해 예상 얼굴 15,150건 모두에서 106점을 얻었다. 검출 포함 P50은 이전의 45.0~58.7%였다. 작은 얼굴이거나 고개를 돌리는 장면에서는 재검사가 늘어 P95 개선 폭이 작았다.
+- **첫 호출과 고정 224·320·480px 검출에는 같은 단축률을 적용할 수 없다.** 고정 크기의 18개 조건은 이전의 84.5~102.1%였다. 720p·1080p에서 수기 홍채 중심과의 평균 오차는 얼굴 상자 대각선 대비 약 0.0065~0.0083%p 커졌고 P95와 106점 흔들림은 줄었다. [좌표와 큰 얼굴 검증, ARM64 연산량, 재현 방법](docs/25-compact-106.md)을 참고한다.
 
 ### 시험판 8의 인식률과 지연 시간
 
@@ -160,7 +178,7 @@ ctest --test-dir build -C Release --output-on-failure
 cmake --install build --config Release --prefix "$PWD/dist/local"
 ```
 
-[헤더](include/fdsdk.h)와 [가림 예제](examples/redact.c)는 C 프로젝트에서 바로 쓸 수 있다. 검출에는 `models/yunet.fd`만 필요하다. 106점은 `models/mesh-80.fd`(고속), `models/mesh-112.fd`(근거리), `models/mesh-192-wsp.fd`(가변 휘도·RGB), `models/mesh-192.fd`(RGB) 중 하나를 추가로 연다. 106·240·280점 공용 모델은 `models/mesh.fd`다. 배포할 때 [원본 모델 고지](models/NOTICE.md)와 각 라이선스를 포함한다.
+[헤더](include/fdsdk.h)와 [가림 예제](examples/redact.c)는 C 프로젝트에서 바로 쓸 수 있다. 검출에는 `models/yunet.fd`만 필요하다. 106점은 `models/mesh-64.fd`(기본 고속), `models/mesh-80.fd`(시험판 8), `models/mesh-112.fd`(근거리), `models/mesh-192-wsp.fd`(가변 휘도·RGB), `models/mesh-192.fd`(RGB) 중 하나를 추가로 연다. 106·240·280점 공용 모델은 `models/mesh.fd`다. 배포할 때 [원본 모델 고지](models/NOTICE.md)와 각 라이선스를 포함한다.
 
 ### Python과 명령행 예제
 
