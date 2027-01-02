@@ -104,7 +104,7 @@ void TrackPatch::align(const fd_image& im, const fd_face& old, fd_face& f) const
                     match(u + i, v + j);
     }
     // Fade out the correction for rotation, expression or lighting changes.
-    const float a = std::clamp(1.07f - best * (1.f / (18 * samples)), 0.f, .96f);
+    const float a = std::clamp(1.07f - best * (1.f / (18 * samples)), 0.f, .995f);
     const float dx = float(bx - x), dy = float(by - y);
     f.x += a * (old.x + dx - f.x);
     f.y += a * (old.y + dy - f.y);
@@ -148,7 +148,7 @@ void Tracker::update(const fd_image& im, fd_face* found, int n, const fd_options
             track.vx = 0.45f * old.vx + 0.55f * dx / dt;
             track.vy = 0.45f * old.vy + 0.55f * dy / dt;
             // Smooth only small residuals so that a fast-moving mask does not lag.
-            if (opt.input_long == 96 && match < 2 && best > .52f && !old.missed && dt < .1f) {
+            if (opt.input_long == 96 && match < 2 && best > .46f && !old.missed && dt < .1f) {
                 patches[match].align(im, old.face, d);
             } else if (best > 0.65f) {
                 move(d, old.vx * dt - dx, old.vy * dt - dy, 0.3f);

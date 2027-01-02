@@ -163,7 +163,10 @@ CloseSearch::Hint CloseSearch::propose(const fd_image& im, const fd_face* found,
             ++changes;
         }
     }
-    if (changes < 8)
+    // A small second face can cover only a few cells. Keep the
+    // concentration checks below to reject scattered camera motion.
+    constexpr int minimum = 5;
+    if (changes < minimum)
         return none;
     // Combine four neighboring bins to avoid splitting a face at a bin edge.
     Bin best{};
@@ -187,18 +190,20 @@ CloseSearch::Hint CloseSearch::propose(const fd_image& im, const fd_face* found,
         // the box. Require a distinct cluster in the remaining space.
         if (found && f.width >= .5f * std::min(w, h) && (best.n < 22 || best.n * 2 < changes))
             return none;
-        if (best.n < 8 || (best.n < 16 && best.n * 2 < changes))
+        if (best.n < minimum || (best.n < 16 && best.n * 2 < changes))
             return none;
-    } else if (best.n < 10 || best.n * 6 < changes || (best.n < 14 && best.n * 2 < changes) ||
+    } else if (best.n < minimum || best.n * 6 < changes || (best.n < 14 && best.n * 2 < changes) ||
                (best.n < 36 && best.n * 4 < changes))
         return none;
     if ((reset && changes > 3 * best.n) || (!found && (!reset || changes >= 60)))
         return broad;
     const bool tight =
         changes < 60 || (best.n <= 40 && changes < 90 && found && f.width < .45f * std::min(w, h));
+    // Zoom into a small isolated cluster. When a primary face is
+    // present, leave extra room for the second face to enter the crop.
+    const float fraction = !tight ? .56f : changes > 36 ? .42f : found ? .36f : .25f;
     result = window(im, (2 * best.x + best.n) * w / (2 * nx * best.n),
-                    (2 * best.y + best.n) * h / (2 * ny * best.n),
-                    int(std::min(w, h) * (tight ? .36f : .56f)));
+                    (2 * best.y + best.n) * h / (2 * ny * best.n), int(std::min(w, h) * fraction));
     return local;
 }
 
