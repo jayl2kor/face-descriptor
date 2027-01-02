@@ -35,19 +35,21 @@ Heads half_detector_serial(RemainingRows& input, const uint16_t* weights, float*
     using Layers = DetectorLayers<uint16_t>;
     const int w = input.window.width, h = input.window.height, n = w * h;
     auto* a = reinterpret_cast<uint16_t*>(memory);
-    // FP32 storage is sized for at least 2 5/16 planes. The complete half
-    // image and one FP32 quarter occupy 2 1/4 planes, then the stem reuses it.
-    const int quarter = 3 * n / 4;
-    float* rgb = memory + 2 * quarter;
-    assert(size_t(3 * quarter) <= capacity);
+    // Place conversion scratch after the half image. The shared mesh
+    // arena can usually hold a full RGB input at the 96px preset.
+    const int rgb_size = 3 * n;
+    float* rgb = memory + rgb_size / 2;
+    const size_t available = capacity - rgb_size / 2;
+    const int bands = available >= size_t(rgb_size) ? 1 : available >= size_t(rgb_size / 2) ? 2 : 4;
+    assert(size_t(rgb_size / 2 + rgb_size / bands) <= capacity);
     auto part = input;
-    part.window.height = h / 4;
+    part.window.height = h / bands;
     input.elapsed_ms = 0;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < bands; ++i) {
         part.load(rgb);
         input.elapsed_ms += part.elapsed_ms;
-        narrow(rgb, a + i * quarter, quarter);
-        part.window.top -= h / 4;
+        narrow(rgb, a + i * (rgb_size / bands), rgb_size / bands);
+        part.window.top -= part.window.height;
     }
     const auto* m = Layers::backbone(a, weights, w, h, nullptr);
     Layers::pyramid(a, m, w, h);
@@ -123,10 +125,10 @@ void attention::crop_luma(const fd_image& im, const Roi& roi, uint16_t* dst, int
 
 void attention::run_half(const fd_image& im, const Roi& roi, fd_landmark_result& out, float* work,
                          const uint16_t* weights, const uint16_t* tail, Workers* pair, bool mono,
-                         bool close_up, bool lite) {
+                         bool close_up, bool lite, bool programmed) {
     if (lite)
         return Network<uint16_t, lite_side>::run(im, roi, out, reinterpret_cast<uint16_t*>(work),
-                                                 weights, tail, pair, true);
+                                                 weights, tail, pair, true, programmed);
     if (close_up)
         return Network<uint16_t, near_side>::run(im, roi, out, reinterpret_cast<uint16_t*>(work),
                                                  weights, tail, pair, true);

@@ -18,10 +18,18 @@ template <class T> struct DetectorLayers {
         stem_stride2<1, true>(row, w * 3, dst, m, filter + 3 * 16, 3 - top, 6);
         int x = 2;
         dst += 16;
+        if constexpr (lanes == 8 && std::is_same_v<T, float>) {
+            // Leave a multiple of four plus three outputs at the right edge.
+            for (; x + 24 <= w; x += 24, dst += 12 * 16) {
+                stem_stride2<6, true>(row + (x - 1) * 3, w * 3, dst, m, filter, 3 - top, 9);
+                stem_stride2<6, true>(row + (x + 11) * 3, w * 3, dst + 6 * 16, m, filter, 3 - top, 9);
+            }
+        }
         for (; x + 8 <= w; x += 8, dst += 4 * 16)
             stem_stride2<4, true>(row + (x - 1) * 3, w * 3, dst, m, filter, 3 - top, 9);
-        for (; x < w; x += 2, dst += 16)
-            stem_stride2<1, true>(row + (x - 1) * 3, w * 3, dst, m, filter, 3 - top, 9);
+        // A multiple-of-32 width leaves three outputs after the left border.
+        assert(x + 6 == w);
+        stem_stride2<3, true>(row + (x - 1) * 3, w * 3, dst, m, filter, 3 - top, 9);
     }
 
     // Four padded rows suffice for a pair of adjacent depthwise rows. Pool directly

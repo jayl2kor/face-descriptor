@@ -376,15 +376,19 @@ void pose(const Roi& roi, const float* z, fd_landmark_result& out) {
 
 // Recenter each Lite iris on dark detail lost when downsampling to 80px.
 // The small sampling grid follows the eye corners in the original image.
-// Use less vertical correction because lashes can be darker than the iris.
-static void refine_irises(const fd_image& im, float* points) {
-    constexpr int rx = 4, ry = 5, n = (2 * rx + 1) * (2 * ry + 1);
+template <bool learned>
+static void refine_irises(const fd_image& im, float* points, [[maybe_unused]] const uint16_t* filter) {
+    constexpr int rx = learned ? attention::iris_radius_x : 4, ry = attention::iris_radius_y;
+    constexpr int n = (2 * rx + 1) * (2 * ry + 1);
+    [[maybe_unused]] float weights[2 * n];
+    if constexpr (learned)
+        widen(filter, weights, 2 * n);
     const int step = im.format < FD_BGRA ? 3 : im.format < FD_NV12 ? 4 : 1;
     for (int eye = 0; eye < 2; ++eye) {
         const float* lid = points + 2 * (45 + 8 * eye);
         float* iris = points + 2 * (104 + eye);
         const float ux = .04f * (lid[8] - lid[0]), uy = .04f * (lid[9] - lid[1]);
-        const float margin = ry * (std::abs(ux) + std::abs(uy)) + 1;
+        const float margin = std::max(rx, ry) * (std::abs(ux) + std::abs(uy)) + 1;
         if (!(ux * ux + uy * uy >= .1f && iris[0] >= margin && iris[1] >= margin &&
               iris[0] + margin < im.width && iris[1] + margin < im.height))
             continue;
@@ -398,6 +402,31 @@ static void refine_irises(const fd_image& im, float* points) {
                 values[k] = p[step > 1];
                 total += values[k++];
             }
+        }
+        if constexpr (learned) {
+            // A shared pair of linear filters predicts offsets in eye-width
+            // units. Center and damp the contrast before applying either axis.
+            const float level = float(total) / n + 8.f;
+            float dark[n], sum = 0;
+            for (int i = 0; i < n; ++i) {
+                dark[i] = std::max(0.f, level - values[i]);
+                sum += dark[i];
+            }
+            const float mean = sum / n;
+            float energy = 0, dx = 0, dy = 0;
+            for (int i = 0; i < n; ++i) {
+                const float v = dark[i] - mean;
+                energy += v * v;
+                dx += weights[i] * v;
+                dy += weights[n + i] * v;
+            }
+            // Bound the correction to two grid intervals in each direction.
+            const float scale = 25.f / (std::sqrt(energy / n) + 9.f);
+            const float u = std::clamp(dx * scale, -2.f, 2.f);
+            const float v = std::clamp(dy * scale, -2.f, 2.f);
+            iris[0] += u * ux - v * uy;
+            iris[1] += u * uy + v * ux;
+            continue;
         }
         // Uniform neighborhoods give a zero correction. The positive floor
         // in the denominator damps noisy changes in low contrast.
@@ -424,7 +453,10 @@ struct fd_mesh {
     std::unique_ptr<uint16_t[]> half;
     std::unique_ptr<uint16_t[]> tail;
     bool compact = false, mono = false, close_up = false, lite = false;
+    bool programmed = false;
     size_t weights_count() const {
+        if (programmed)
+            return attention::lite_features - attention::programmed_removed;
         return lite       ? attention::lite_features
                : close_up ? attention::near_features
                : mono     ? attention::mono_features
@@ -432,6 +464,8 @@ struct fd_mesh {
                           : hot_count;
     }
     size_t tail_count() const {
+        if (programmed)
+            return attention::programmed_outputs;
         return close_up  ? attention::near_outputs
                : mono    ? attention::mono_outputs
                : compact ? attention::outputs
@@ -507,6 +541,10 @@ struct fd_mesh {
         const int side = compact ? 192 : 256;
         Roi roi{f.x + f.width / 2, f.y + f.height / 2, 1.5f * std::max(f.width, f.height) / side,
                 std::cos(angle),   std::sin(angle),    side};
+        // The programmed model was calibrated on tighter face windows.
+        // Keep the original 192px coordinate frame for pose and projection.
+        if (programmed)
+            roi.scale *= .88f;
         const bool split = single && pool && pool->pair();
         if (compact) {
             auto* pair = split ? pool.get() : nullptr;
@@ -514,11 +552,11 @@ struct fd_mesh {
 #ifdef FD_ARM_FP16
                 if (half)
                     return attention::run_half(image, roi, out, scratch, half.get(), tail.get(), pair,
-                                               mono, close_up, lite);
+                                               mono, close_up, lite, programmed);
 #endif
                 if (lite)
                     return attention::Network<float, attention::lite_side>::run(
-                        image, roi, out, scratch, weights.get(), tail.get(), pair, true);
+                        image, roi, out, scratch, weights.get(), tail.get(), pair, true, programmed);
                 if (close_up)
                     return attention::Network<float, attention::near_side>::run(
                         image, roi, out, scratch, weights.get(), tail.get(), pair, true);
@@ -529,7 +567,7 @@ struct fd_mesh {
             // Retry once, keeping the same presence threshold. A small
             // detection may contain too much background. For a close-up
             // with unreliable eye alignment, the eye-to-mouth axis gives
-            // a second roll estimate before tightening the crop.
+            // a second roll estimate with an alternate crop.
             if (!out.count && (close_up || roi.scale < 1.f)) {
                 const float span = std::max(f.width, f.height);
                 if (close_up && roi.scale >= 1.f) {
@@ -547,8 +585,12 @@ struct fd_mesh {
                 }
                 infer();
             }
-            if (lite && out.count == 106)
-                refine_irises(image, out.points);
+            if (lite && out.count == 106) {
+                if (programmed)
+                    refine_irises<true>(image, out.points, tail.get() + attention::iris_filter);
+                else
+                    refine_irises<false>(image, out.points, nullptr);
+            }
             return;
         }
         forward(image, roi, count, out, scratch, split);
@@ -579,7 +621,8 @@ static int create_mesh(fd_engine* engine, const char* path, int workers, fd_mesh
     try {
         std::unique_ptr<fd_mesh> mesh(new fd_mesh);
         fd::ModelReader model(path);
-        mesh->lite = model.type("FDSL0106");
+        mesh->programmed = model.type("FDSL0206");
+        mesh->lite = mesh->programmed || model.type("FDSL0106");
         mesh->close_up = mesh->lite || model.type("FDNA0106");
         mesh->mono = mesh->close_up || model.type("FDWY0106");
         mesh->compact = mesh->mono || model.type("FDMA0106");

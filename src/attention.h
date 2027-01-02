@@ -22,8 +22,15 @@ constexpr size_t near_features = mono_stem + face_weights - 16 * 28;
 // The distilled network has one fewer residual at each of 32, 64 and 128 channels.
 constexpr size_t lite_removed = 32 * (32 + 12) + 64 * (64 + 12) + 128 * (128 + 12);
 constexpr size_t lite_features = near_features - lite_removed;
+constexpr size_t programmed_removed = 2 * 128 * (128 + 12);
+constexpr size_t programmed_rank = 48;
+constexpr size_t programmed_head = programmed_rank * 289 + unique_rows * (programmed_rank + 1);
 constexpr size_t near_eye = 8 * 8 * 32;
 constexpr size_t near_outputs = unique_rows * 289 + 4 * (near_eye + 1) + face_rows;
+constexpr int iris_radius_x = 7, iris_radius_y = 5;
+constexpr int iris_pixels = (2 * iris_radius_x + 1) * (2 * iris_radius_y + 1);
+constexpr size_t iris_filter = programmed_head + 4 * (near_eye + 1);
+constexpr size_t programmed_outputs = iris_filter + 2 * iris_pixels + face_rows;
 constexpr size_t mono_outputs = unique_rows * 289 + 4 * 129 + face_rows;
 void crop_luma(const fd_image&, const Roi&, float*, int, int, int);
 int regress_pairs(const float*, const uint16_t*, float*, int, int);
@@ -33,7 +40,7 @@ void crop_luma(const fd_image&, const Roi&, uint16_t*, int, int, int);
 
 #ifdef FD_ARM_FP16
 void run_half(const fd_image&, const Roi&, fd_landmark_result&, float*, const uint16_t*, const uint16_t*,
-              Workers*, bool, bool, bool);
+              Workers*, bool, bool, bool, bool);
 #endif
 
 // The face head and both eye heads use the same pointwise/depthwise kernels.
@@ -245,7 +252,7 @@ template <class T, int crop_side = luma_side> struct Network {
     };
 
     static const T* body(T* a, const T* m, int lane, PairBarrier* sync, float* predictions,
-                         const uint16_t* tail, bool mono, int size) {
+                         const uint16_t* tail, bool mono, int size, bool programmed) {
         [[maybe_unused]] const T* first = m;
         T* data = a + plane;
         if (!sync && !lite)
@@ -319,15 +326,30 @@ template <class T, int crop_side = luma_side> struct Network {
         if (lane == 0) {
             T* p = band.src;
             reduce<128, 128>(p, p, tmp, 12, 12, 0, 6, m);
-            two_blocks<128>(p, tmp, 6, m);
+            if (lite && programmed)
+                residual<128>(p, p, tmp, 6, 6, 0, 6, m);
+            else
+                two_blocks<128>(p, tmp, 6, m);
             reduce<128, 128>(p, p, tmp, 6, 6, 0, 3, m);
-            two_blocks<128>(p, tmp, 3, m);
+            if (lite && programmed)
+                residual<128>(p, p, tmp, 3, 3, 0, 3, m);
+            else
+                two_blocks<128>(p, tmp, 3, m);
             shrink<128>(p, tmp, 3, m);
-            assert(m - first == face_weights - 2096 - (lite ? lite_removed : 0));
+            assert(size_t(m - first) == face_weights - 2096 - (lite ? lite_removed : 0) -
+                                            (programmed ? programmed_removed : 0));
             if (mono) {
-                const uint16_t* map = tail + (close_up ? near_outputs : mono_outputs) - face_rows;
+                constexpr size_t full = close_up ? near_outputs : mono_outputs;
+                const size_t outputs = programmed ? programmed_outputs : full;
+                const uint16_t* map = tail + outputs - face_rows;
                 float unique[unique_rows];
-                regress<288>(p, tail, unique, unique_rows);
+                if (lite && programmed) {
+                    // Keep the low-rank intermediate in FP32, including on FP16 CPUs.
+                    float hidden[programmed_rank];
+                    regress<288>(p, tail, hidden, programmed_rank);
+                    regress<programmed_rank>(hidden, tail + programmed_rank * 289, unique, unique_rows);
+                } else
+                    regress<288>(p, tail, unique, unique_rows);
                 for (size_t i = 0; i < face_rows; ++i)
                     predictions[i] = unique[map[i]];
             } else
@@ -338,8 +360,8 @@ template <class T, int crop_side = luma_side> struct Network {
         return band.src;
     }
 
-    template <int N>
-    static void regress(const T* input, const uint16_t* weights, float* output, int rows) {
+    template <int N, class In>
+    static void regress(const In* input, const uint16_t* weights, float* output, int rows) {
         static_assert(N % 16 == 0);
         alignas(64) float values[N], coeff[N + 1];
         for (int i = 0; i < N; ++i)
@@ -468,12 +490,13 @@ template <class T, int crop_side = luma_side> struct Network {
     }
 
     static void run(const fd_image& im, const Roi& roi, fd_landmark_result& out, T* a, const T* weights,
-                    const uint16_t* tail, Workers* pair, bool mono) {
+                    const uint16_t* tail, Workers* pair, bool mono, bool programmed = false) {
         alignas(64) float predictions[face_rows];
         float eyes[4];
         const T* iris_weights_start =
             close_up ? nullptr : weights + (mono ? mono_features : features) - 2 * iris_weights;
-        const uint16_t* iris_tail = tail + (mono ? unique_rows : face_rows) * 289;
+        const uint16_t* iris_tail =
+            tail + (programmed ? programmed_head : (mono ? unique_rows : face_rows) * 289);
         // scale = box long side / 128. At 96 source pixels both faces in
         // a typical 360p close-up can still use the 128px luminance crop.
         const int size = close_up || (mono && roi.scale >= 0.75f) ? crop_side / 4 : 48;
@@ -490,14 +513,14 @@ template <class T, int crop_side = luma_side> struct Network {
             pair->run([&](int lane) {
                 const T* m = start(a + plane + lane * scratch, lane);
                 barrier.wait();
-                body(a, m, lane, &barrier, predictions, tail, mono, size);
+                body(a, m, lane, &barrier, predictions, tail, mono, size, programmed);
                 if (predictions[0] >= 0)
                     iris(a, a + plane + lane * 16384, iris_weights_start, iris_tail, predictions, lane,
                          eyes + 2 * lane, size);
             });
         } else {
             const T* m = start(a, 0);
-            body(a, m, 0, nullptr, predictions, tail, mono, size);
+            body(a, m, 0, nullptr, predictions, tail, mono, size, programmed);
             if (predictions[0] >= 0)
                 for (int i = 0; i < 2; ++i)
                     iris(a, a + plane, iris_weights_start, iris_tail, predictions, i, eyes + 2 * i,

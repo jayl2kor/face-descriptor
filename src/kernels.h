@@ -122,7 +122,18 @@ inline void stem_stride2(const T* pixels, int pitch, T* out, const T* b, const T
             sum[p][k] = loadv(b + k * lanes);
     for (int dy = 0; dy < rows; ++dy) {
         const T* s = pixels + dy * pitch;
-        for (int i = 0; i < taps; ++i) {
+        int first = 0;
+#if defined(FD_COMPILE_FP16)
+        // RGB windows advance by six channels. Load eight of the nine taps
+        // together and use lane FMAs in the original accumulation order.
+        if constexpr (channels == 3 && P >= 3 && std::is_same_v<T, uint16_t>) {
+            if (taps == 9) {
+                accumulate<8, 6>(s, m + dy * 9 * 16, sum);
+                first = 8;
+            }
+        }
+#endif
+        for (int i = first; i < taps; ++i) {
             V w[groups];
             for (int k = 0; k < groups; ++k)
                 w[k] = loadv(m + (dy * 3 * channels + i) * 16 + k * lanes);
@@ -209,6 +220,14 @@ void pointwise(const T* src, T* dst, int pixels, const T*& m) {
     for (int c = 0; c < O; c += step) {
         const T* slopes = activate ? b + O + I * O + c : nullptr;
         int p = 0;
+        if constexpr (I == 128 && O >= 16 && std::is_same_v<T, uint16_t>) {
+            if (pixels == 9 || pixels == 36) {
+                for (; p < pixels; p += 9)
+                    project<I, O, 9, residual, activate>(src + p * I, dst + p * O + c, b + c, m, slopes);
+                m += step * I;
+                continue;
+            }
+        }
         if constexpr (O == 8 && lanes == 8)
             for (; p + 12 <= pixels; p += 12)
                 project<I, O, 12, residual, activate>(src + p * I, dst + p * O + c, b + c, m, slopes);
@@ -227,6 +246,14 @@ void pointwise(const T* src, T* dst, int pixels, const T*& m) {
                     end -= tile;
             for (; p < end; p += tile)
                 project<I, O, tile, residual, activate>(src + p * I, dst + p * O + c, b + c, m, slopes);
+        }
+        // The last 3x3 feature map has only nine locations. Consume its
+        // three-pixel tail together instead of rereading 128x128 weights.
+        if constexpr (I == 128 && O >= 16 && lanes == 8 && std::is_same_v<T, float>) {
+            if (pixels - p == 3) {
+                project<I, O, 3, residual, activate>(src + p * I, dst + p * O + c, b + c, m, slopes);
+                p += 3;
+            }
         }
         const int tail = (pixels - p) % 4;
         for (; p < pixels - tail; p += 4)

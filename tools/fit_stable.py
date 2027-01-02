@@ -167,12 +167,12 @@ def load_views(folder):
     return x, y
 
 
-def restore(path):
+def restore(path, *, digest=SEED_SHA256):
     import torch
     from fit_lite import Lite
 
-    if hashlib.sha256(path.read_bytes()).hexdigest() != SEED_SHA256:
-        raise ValueError("Use mesh-80.fd from v0.1.0-android.6")
+    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        raise ValueError(f"Expected mesh-80.fd with SHA-256 {digest}")
     net = Lite()
     data = np.fromfile(path, dtype="<f2", offset=12, count=282271).astype(np.float32)
     offset = 0
