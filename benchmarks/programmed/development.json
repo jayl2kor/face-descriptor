@@ -1,0 +1,66 @@
+{
+  "stage": "development only; used for model selection",
+  "inputs": "720x1280 NV12, 16 crops from group0 and group1 (two photos of the same eight people), single, pair, entry, dim, tilt, 8 frames per clip",
+  "expected": 4032,
+  "frames": 2944,
+  "common": 3827,
+  "adjacent": 3302,
+  "color_check": {
+    "original": 3971,
+    "neutral_uv": 3384
+  },
+  "candidates": [
+    {
+      "candidate": "previous",
+      "model_sha256": "b5adddf54d0bee1b7fdb389c73d1efe80c319c00888fcc71820a8ee71a126ffe",
+      "matched": 3971,
+      "complete": 3971,
+      "unmatched": 0,
+      "extra_pass_frames": 1531,
+      "motion_pct": 0.19043,
+      "shift_pct": 0.99318,
+      "shift_p95_pct": 1.98793,
+      "iris_pct": 0.52232,
+      "iris_p95_pct": 1.03203
+    },
+    {
+      "candidate": "previous_with_new_search",
+      "model_sha256": "b5adddf54d0bee1b7fdb389c73d1efe80c319c00888fcc71820a8ee71a126ffe",
+      "matched": 4015,
+      "complete": 4015,
+      "unmatched": 0,
+      "extra_pass_frames": 1618,
+      "motion_pct": 0.15262,
+      "shift_pct": 0.9948,
+      "shift_p95_pct": 1.97246,
+      "iris_pct": 0.52718,
+      "iris_p95_pct": 0.99735
+    },
+    {
+      "candidate": "programmed",
+      "model_sha256": "a740d06ae85a70aa5e154125b029e4b46561e83173bfc69a29e691c7878b094b",
+      "matched": 4015,
+      "complete": 4015,
+      "unmatched": 0,
+      "extra_pass_frames": 1618,
+      "motion_pct": 0.12962,
+      "shift_pct": 0.93848,
+      "shift_p95_pct": 2.02074,
+      "iris_pct": 0.34499,
+      "iris_p95_pct": 0.78249
+    },
+    {
+      "candidate": "programmed_without_early_residual",
+      "model_sha256": "7ad8089030316cb79039ebd4191167d1aa436647b5ca85c28dfe310c824b30d5",
+      "matched": 4015,
+      "complete": 4015,
+      "unmatched": 0,
+      "extra_pass_frames": 1618,
+      "motion_pct": 0.13714,
+      "shift_pct": 0.98816,
+      "shift_p95_pct": 2.00606,
+      "iris_pct": 0.33877,
+      "iris_p95_pct": 0.76462
+    }
+  ]
+}

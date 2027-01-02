@@ -53,8 +53,9 @@ def test_attention_split_and_multi_face_match_serial(edge, model):
             assert mesh.predict(blank, faces[0]).count == 0
 
 
-def test_attention_model_integrity(tmp_path):
-    data = bytearray(MODEL.read_bytes())
+@pytest.mark.parametrize("model", [MODEL, LITE])
+def test_attention_model_integrity(tmp_path, model):
+    data = bytearray(model.read_bytes())
     data[-1] ^= 1
     path = tmp_path / "damaged.fd"
     for body in (data, data[:-12], data + b"x"):
@@ -78,18 +79,47 @@ def test_small_face_retry_still_requires_visible_features():
         assert mesh.predict(blank, face).count == 0
 
 
-@pytest.mark.parametrize("model", [WSP, NEAR, LITE])
-def test_rejects_out_of_range_head_with_valid_checksum(tmp_path, model):
-    data = bytearray(model.read_bytes())
-    data[-2:] = (427).to_bytes(2, "little")
+def write_model(path, data):
     checksum = 2166136261
     for byte in data[12:]:
         checksum = ((checksum ^ byte) * 16777619) & 0xFFFFFFFF
     data[8:12] = checksum.to_bytes(4, "little")
-    path = tmp_path / "bad-row.fd"
     path.write_bytes(data)
+
+
+@pytest.mark.parametrize("model", [WSP, NEAR, LITE])
+def test_rejects_out_of_range_head_with_valid_checksum(tmp_path, model):
+    data = bytearray(model.read_bytes())
+    data[-2:] = (427).to_bytes(2, "little")
+    path = tmp_path / "bad-row.fd"
+    write_model(path, data)
     with pytest.raises(ValueError):
         Mesh(path)
+
+
+def test_programmed_iris_filter_is_local_and_bounded(tmp_path):
+    data = bytearray(LITE.read_bytes())
+    assert data[:8] == b"FDSL0206"
+    # Zero just the two learned filter rows before the output index map.
+    end = len(data) - 2 * 499
+    size = 2 * 2 * 15 * 11
+    data[end - size : end] = bytes(size)
+    path = tmp_path / "uncorrected.fd"
+    write_model(path, data)
+    image = portrait()[16:208, 128:320].copy()
+    face = Face(32, 32, 128, 128, 1)
+    with Mesh(LITE) as calibrated, Mesh(path) as original:
+        a = calibrated.predict(image, face)
+        b = original.predict(image, face)
+        assert a.count == b.count == 106
+        np.testing.assert_array_equal(a.xy[:104], b.xy[:104])
+        for eye, start in enumerate((45, 53)):
+            width = a.xy[start + 4] - a.xy[start]
+            delta = a.xy[104 + eye] - b.xy[104 + eye]
+            assert np.linalg.norm(delta) > 0
+            basis = np.array([width, [-width[1], width[0]]])
+            local = basis @ delta / np.dot(width, width)
+            assert np.max(np.abs(local)) <= 0.08001
 
 
 def test_wsp_compact_boundary_and_rgb_fallback():
@@ -116,7 +146,8 @@ def test_wsp_compact_boundary_and_rgb_fallback():
             np.testing.assert_allclose(result.xy, b.xy, rtol=0, atol=1e-3)
 
 
-def test_wsp_luma_formats_with_padding_and_tilt():
+@pytest.mark.parametrize("model", [WSP, LITE])
+def test_luma_formats_with_padding_and_tilt(model):
     image = cv2.resize(portrait(), (1024, 1024))
     h, w = image.shape[:2]
     yuv = cv2.cvtColor(image, cv2.COLOR_BGR2YUV_I420).ravel()
@@ -127,7 +158,7 @@ def test_wsp_luma_formats_with_padding_and_tilt():
     face.points[2] = 84
     face.points[3] = 11
     edge = Face(w - 160, h - 160, 160, 160, 1)
-    with Mesh(WSP) as wsp:
+    with Mesh(model) as wsp:
         ref = wsp.predict_batch((y, u, v), [face, edge], fmt="i420")
         assert ref[0].count == 106
         for fmt, planes in (("nv12", (u, v)), ("nv21", (v, u))):

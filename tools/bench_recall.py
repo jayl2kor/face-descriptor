@@ -132,7 +132,7 @@ def stress(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("previous", type=Path, help="Directory with the .6 libfdsdk.so")
+    parser.add_argument("previous", type=Path, help="Directory with the previous libfdsdk.so")
     parser.add_argument("previous_model", type=Path)
     parser.add_argument(
         "inputs", type=Path, help="Directory with the Android NV12 inputs"

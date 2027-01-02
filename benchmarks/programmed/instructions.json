@@ -1,0 +1,81 @@
+{
+  "input": "720x1280 NV12, edge 96, one worker, first frame, no prediction",
+  "qemu": "4.2.1 aarch64 in_asm,exec,nochain",
+  "measurement": "Dynamic instruction count in libfdsdk.so .text only, not cycles or latency",
+  "previous": {
+    "library_sha256": "0a048ccd4573c70ee3c6a1b09440a7f4533b282519030d0569516cbccfb12c3f",
+    "model_sha256": "b5adddf54d0bee1b7fdb389c73d1efe80c319c00888fcc71820a8ee71a126ffe",
+    "cases": [
+      {
+        "cpu": "max",
+        "arithmetic": "FP16",
+        "people": 1,
+        "sdk_bytes": 1713272,
+        "detector": 1465288,
+        "landmarks": 1693096
+      },
+      {
+        "cpu": "max",
+        "arithmetic": "FP16",
+        "people": 2,
+        "sdk_bytes": 1713272,
+        "detector": 1429606,
+        "landmarks": 3386020
+      },
+      {
+        "cpu": "cortex-a53",
+        "arithmetic": "FP32",
+        "people": 1,
+        "sdk_bytes": 1908408,
+        "detector": 2495003,
+        "landmarks": 3122426
+      },
+      {
+        "cpu": "cortex-a53",
+        "arithmetic": "FP32",
+        "people": 2,
+        "sdk_bytes": 1908408,
+        "detector": 2459349,
+        "landmarks": 6244680
+      }
+    ]
+  },
+  "current": {
+    "library_sha256": "d5e3cd999c89945673b559d8554126935b862398563e767b4bf88b136e899338",
+    "model_sha256": "a740d06ae85a70aa5e154125b029e4b46561e83173bfc69a29e691c7878b094b",
+    "cases": [
+      {
+        "cpu": "max",
+        "arithmetic": "FP16",
+        "people": 1,
+        "sdk_bytes": 1465036,
+        "detector": 1404703,
+        "landmarks": 1475365
+      },
+      {
+        "cpu": "max",
+        "arithmetic": "FP16",
+        "people": 2,
+        "sdk_bytes": 1465036,
+        "detector": 1369021,
+        "landmarks": 2950561
+      },
+      {
+        "cpu": "cortex-a53",
+        "arithmetic": "FP32",
+        "people": 1,
+        "sdk_bytes": 1588492,
+        "detector": 2484159,
+        "landmarks": 2753310
+      },
+      {
+        "cpu": "cortex-a53",
+        "arithmetic": "FP32",
+        "people": 2,
+        "sdk_bytes": 1588492,
+        "detector": 2448505,
+        "landmarks": 5506451
+      }
+    ]
+  }
+}

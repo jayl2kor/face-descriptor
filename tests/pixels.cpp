@@ -122,7 +122,8 @@ template <int format> bool verify(int pad) {
 } // namespace
 
 int main() {
-    if (!regression<128, 2>() || !regression<288, 5>() || !regression<2048, 2>()) {
+    if (!regression<48, 5>() || !regression<128, 2>() || !regression<288, 5>() ||
+        !regression<2048, 2>()) {
         std::fprintf(stderr, "Packed regression differs from the scalar result\n");
         return 1;
     }
