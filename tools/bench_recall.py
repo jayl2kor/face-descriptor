@@ -1,4 +1,4 @@
-"""Measure identical SDK workloads with two LITE_80 models on a single pinned CPU."""
+"""Measure identical SDK workloads with two landmark models on a single pinned CPU."""
 
 import argparse
 from contextlib import ExitStack
@@ -14,10 +14,24 @@ from fdsdk import ROOT
 from recall_106 import scenes
 
 
-def compare(args, out, inputs, width, expected, fmt, edge, slots, fps, rep, **labels):
+def compare(
+    args,
+    out,
+    inputs,
+    width,
+    expected,
+    fmt,
+    edge,
+    slots,
+    fps,
+    rep,
+    *,
+    height=None,
+    **labels,
+):
     builds = [
         ("previous", args.previous, args.previous_model),
-        ("current", args.current, ROOT / "models/mesh-80.fd"),
+        ("current", args.current, args.current_model),
     ]
     if not (rep + expected + width // 360) % 2:
         builds.reverse()
@@ -28,7 +42,7 @@ def compare(args, out, inputs, width, expected, fmt, edge, slots, fps, rep, **la
             model,
             inputs,
             str(width),
-            str(width * 16 // 9),
+            str(width * 16 // 9 if height is None else height),
             "0",
             str(edge),
             str(slots),
@@ -132,12 +146,17 @@ def stress(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("previous", type=Path, help="Directory with the previous libfdsdk.so")
+    parser.add_argument(
+        "previous", type=Path, help="Directory with the previous libfdsdk.so"
+    )
     parser.add_argument("previous_model", type=Path)
+    parser.add_argument(
+        "--current-model", type=Path, default=ROOT / "models/mesh-64.fd"
+    )
     parser.add_argument(
         "inputs", type=Path, help="Directory with the Android NV12 inputs"
     )
-    parser.add_argument("--output", type=Path, default=ROOT / "benchmarks/recall")
+    parser.add_argument("--output", type=Path, default=ROOT / "benchmarks/compact64")
     parser.add_argument("--current", type=Path, default=ROOT / "build-clang")
     parser.add_argument("--stress-only", action="store_true")
     args = parser.parse_args()

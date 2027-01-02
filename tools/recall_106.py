@@ -180,7 +180,7 @@ def run(args):
     specs = [
         (args.initial, 320, ROOT / "models/mesh.fd"),
         (args.previous, 96, args.previous_model),
-        (args.current, 96, ROOT / "models/mesh-80.fd"),
+        (args.current, 96, args.current_model),
     ]
     with ExitStack() as stack:
         pipes = []
@@ -215,6 +215,9 @@ if __name__ == "__main__":
     parser.add_argument("initial", type=Path)
     parser.add_argument("previous", type=Path)
     parser.add_argument("previous_model", type=Path)
+    parser.add_argument(
+        "--current-model", type=Path, default=ROOT / "models/mesh-64.fd"
+    )
     parser.add_argument(
         "--current", type=Path, default=ROOT / "build-clang/libfdsdk.so"
     )

@@ -126,7 +126,7 @@ def evaluate(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", type=Path, default=ROOT / "models/mesh-80.fd")
+    parser.add_argument("--model", type=Path, default=ROOT / "models/mesh-64.fd")
     parser.add_argument("--edges", type=int, nargs="+", default=[96, 224])
     parser.add_argument(
         "--frames", type=Path, help="Write NV12 cases for native replay"

@@ -100,11 +100,31 @@ struct Stream {
     }
 };
 
-void report(const char* name, int width, int people, const std::vector<Sample>& samples) {
+// Store the same upright content in sensor orientation before starting
+// either clock. Rotate UV pairs as units so their order stays NV12.
+void rotate_sensor(std::vector<uint8_t>& data, int& width, int& height) {
+    std::vector<uint8_t> dst(data.size());
+    auto turn = [&](int base, int w, int h, int bytes) {
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+                for (int c = 0; c < bytes; ++c)
+                    dst[base + ((w - 1 - x) * h + y) * bytes + c] = data[base + (y * w + x) * bytes + c];
+    };
+    const int n = width * height;
+    for (int i = 0; i < 4; ++i) {
+        const int start = i * n * 3 / 2;
+        turn(start, width, height, 1);
+        turn(start + n, width / 2, height / 2, 2);
+    }
+    data.swap(dst);
+    std::swap(width, height);
+}
+
+void report(const char* name, int width, int people, int rotation, const std::vector<Sample>& samples) {
     std::printf(
         "{\"build\":\"%s\",\"width\":%d,\"expected_faces\":%d,\"fps\":30,\"complete_frames\":%zu,"
-        "\"landmarks_over_3ms\":%ld",
-        name, width, people, samples.size(),
+        "\"rotation\":%d,\"landmarks_over_3ms\":%ld",
+        name, width, people, samples.size(), rotation,
         long(std::count_if(samples.begin(), samples.end(), [](Sample v) { return v.landmarks > 3; })));
     auto quantiles = [&](const char* key, double Sample::*member) {
         std::vector<double> values;
@@ -123,13 +143,17 @@ void report(const char* name, int width, int people, const std::vector<Sample>& 
 
 int main(int argc, char** argv) try {
     cpu_set_t allowed;
-    if (argc != 6 || sched_getaffinity(0, sizeof(allowed), &allowed) || CPU_COUNT(&allowed) != 1) {
-        std::fprintf(
-            stderr,
-            "Usage: taskset -c CPU %s previous.so previous.fd current.so current.fd inputs-dir\n",
-            argv[0]);
+    const std::string angle = argc == 7 ? argv[6] : "0";
+    if ((argc != 6 && argc != 7) ||
+        (angle != "0" && angle != "90" && angle != "180" && angle != "270") ||
+        sched_getaffinity(0, sizeof(allowed), &allowed) || CPU_COUNT(&allowed) != 1) {
+        std::fprintf(stderr,
+                     "Usage: taskset -c CPU %s previous.so previous.fd current.so current.fd inputs-dir "
+                     "[0|90|180|270]\n",
+                     argv[0]);
         return 2;
     }
+    const int rotation = std::atoi(angle.c_str());
     for (int width : {720, 1080, 360})
         for (int people : {1, 2}) {
             const int height = width * 16 / 9, n = height * width;
@@ -139,6 +163,9 @@ int main(int argc, char** argv) try {
             std::ifstream input(path, std::ios::binary);
             if (!input.read(reinterpret_cast<char*>(data.data()), data.size()))
                 throw std::runtime_error(path);
+            int w = width, h = height;
+            for (int r = 0; r < rotation; r += 90)
+                rotate_sensor(data, w, h);
             Stream previous(argv[1], argv[2]), current(argv[3], argv[4]);
             const Stream* streams[] = {&previous, &current};
             std::vector<Sample> samples[2];
@@ -151,8 +178,7 @@ int main(int argc, char** argv) try {
                     std::this_thread::sleep_until(
                         start + std::chrono::nanoseconds((i - warmup) * 1000000000LL / 30));
                 const auto* base = data.data() + (i % 4) * n * 3 / 2;
-                const fd_image image{
-                    {base, base + n, nullptr}, {width, width, 0}, width, height, FD_NV12, 0};
+                const fd_image image{{base, base + n, nullptr}, {w, w, 0}, w, h, FD_NV12, rotation};
                 // Each of the four inputs goes first equally often on each build.
                 for (int k = 0; k < 2; ++k) {
                     int index = (i + i / 4 + k) % 2;
@@ -161,8 +187,8 @@ int main(int argc, char** argv) try {
                         samples[index].push_back(sample);
                 }
             }
-            report("previous", width, people, samples[0]);
-            report("current", width, people, samples[1]);
+            report("previous", width, people, rotation, samples[0]);
+            report("current", width, people, rotation, samples[1]);
             std::fflush(stdout);
         }
     return 0;
